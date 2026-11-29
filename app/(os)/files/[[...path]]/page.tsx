@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { walkVfs } from "@/lib/registry"
@@ -77,7 +78,7 @@ export default async function Files({ params }: Props) {
                       <span className="code">{c.name}{c.children ? "/" : ""}</span>
                     </Link>
                   </td>
-                  <td className="muted">{c.children ? `${c.children.length} items` : c.href}</td>
+                  <td className="muted">{c.children ? plural(c.children.length, "item") : c.href}</td>
                 </tr>
               ))}
             </tbody>

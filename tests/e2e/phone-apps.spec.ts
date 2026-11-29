@@ -17,6 +17,15 @@ test("every app fits a small phone without sideways scroll", async ({ page, erro
   }
 })
 
+test("the task table fits a phone without cutting a column off", async ({ page, errors }) => {
+  void errors
+  await page.goto("/tasks")
+  await live(page)
+  const table = win(page, "/tasks").locator(".table-wrap")
+  await expect(table.getByRole("rowheader").first()).toBeVisible()
+  expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+})
+
 test("touch: a sum, a settings page and a finger drawing", async ({ page, errors }) => {
   void errors
   await page.goto("/calculator")

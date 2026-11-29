@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from "@/lib/plural"
 import Link from "next/link"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useContextMenu } from "../menu"
@@ -128,7 +129,7 @@ export default function Pictures() {
               </li>
             ))}
           </ul>
-          <p className="pane-note" role="status">{status || (drawings.length ? `${drawings.length} drawings, kept in this browser.` : "Drawings you save in Paint appear here.")}</p>
+          <p className="pane-note" role="status">{status || (drawings.length ? `${plural(drawings.length, "drawing")}, kept in this browser.` : "Drawings you save in Paint appear here.")}</p>
         </div>
       )}
       {menu}

@@ -18,6 +18,21 @@ export interface FocusArea {
   link: ExternalLink
 }
 
+export interface Pastime {
+  title: string
+  body: string
+  link?: ExternalLink
+}
+
+/** Public totals, true on the date they carry. */
+export interface Numbers {
+  asOf: string
+  codingHours: string
+  /** Hours tracked per language, rounded. */
+  languageHours: { name: string; hours: string }[]
+  contributions: string
+}
+
 export interface Profile {
   name: string
   alternateName: string
@@ -30,6 +45,9 @@ export interface Profile {
   languages: string[]
   bio: string[]
   now: string[]
+  /** What I do away from work. */
+  offTheClock: Pastime[]
+  numbers: Numbers
   focus: FocusArea[]
   links: {
     github: string

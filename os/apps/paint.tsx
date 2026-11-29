@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { floodFill } from "../flood-fill"
-import { keepPicture, pictures } from "../pictures"
+import { drawingName, keepPicture, pictures } from "../pictures"
 import { notify } from "../notify"
+import { trash } from "../trash"
 import { useAppFocus } from "./app-focus"
 
 const W = 640
@@ -167,7 +168,8 @@ export default function Paint() {
   }
 
   function save() {
-    const name = `drawing-${pictures.get().length + 1}.png`
+    // Names in the Trash count too, so a restored drawing keeps a name of its own.
+    const name = drawingName([...pictures.get(), ...trash.get()])
     const problem = keepPicture(name, canvas.current!.toDataURL("image/png"))
     setStatus(problem ?? `Saved to Pictures as ${name}.`)
     if (!problem) notify("Picture saved", `${name} is in Pictures.`, "/pictures")

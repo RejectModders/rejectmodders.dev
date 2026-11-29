@@ -7,6 +7,7 @@ import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
 import { skillGroups } from "@/content/skills"
 import { timeline } from "@/content/timeline"
+import { youtube } from "@/content/youtube"
 import type { ResumeEntry } from "@/content/schema"
 import { WELCOME_NOTES } from "@/os/notes-welcome"
 import { bootLog } from "@/os/shell/boot-log"
@@ -22,6 +23,7 @@ const entry = (e: ResumeEntry) =>
   text(`${e.title}${e.org && `, ${e.org}`}${e.period && ` (${e.period})`}`, e.bullets && bullets(e.bullets))
 
 function page(href: string): string {
+  const { numbers } = profile
   const project = href.startsWith("/projects/") ? getProject(href.slice(10)) : undefined
   if (project) {
     return text(
@@ -40,7 +42,17 @@ function page(href: string): string {
     )
   }
   const pages: Record<string, () => string> = {
-    "/about": () => text(`# ${profile.name} (${profile.alternateName})`, "", profile.bio.join("\n\n"), "", "## Right now", bullets(profile.now)),
+    "/about": () =>
+      text(
+        `# ${profile.name} (${profile.alternateName})`, "", profile.bio.join("\n\n"), "", "## Right now", bullets(profile.now), "",
+        "## Off the clock", bullets(profile.offTheClock.map((o) => `${o.title}: ${o.body}`)), "",
+        `## By the numbers, as of ${numbers.asOf}`,
+        bullets([
+          `${numbers.codingHours} hours of coding tracked by WakaTime, all time`,
+          ...numbers.languageHours.map((l) => `${l.name}: ${l.hours} hours`),
+          `${numbers.contributions} GitHub contributions in the past year`,
+        ]),
+      ),
     "/contact": () => text("# Contact", "", `Email: ${profile.email}`, ...profile.socials.map((s) => `${s.label}: ${s.href}${s.note ? `\n    ${s.note}` : ""}`)),
     "/hire": () => text(`# ${hire.status}`, "", hire.summary, "", bullets(hire.roles), "", "## Done so far", bullets(hire.strengths), "", hire.howToReach),
     "/resume": () =>
@@ -54,6 +66,7 @@ function page(href: string): string {
     "/open-source": () => text("# Merged pull requests", "", ...contributions.flatMap((c) => c.pulls.map((p) => `${p.merged}  ${c.repo}  ${p.href}`))),
     "/friends": () => text("# Friends", "", ...friends.map((f) => `${f.name}${f.isGF ? " (my girlfriend)" : ""}${f.website ? `  ${f.website}` : f.github ? `  ${f.github}` : ""}`)),
     "/activity": () => text("Recent public activity is fetched by the Activity app.", "Run: open activity.log"),
+    "/videos": () => text("#EXTM3U", `# YouTube ${youtube.handle}, since ${youtube.since}. List the uploads with: open videos.m3u`, youtube.href),
     "/system": () => text(`NAME="${OS_NAME}"`, `VERSION="${OS_VERSION}"`, "ID=rejectos", `PRETTY_NAME="${OS_NAME} ${OS_VERSION}"`, `HOME_URL="${profile.links.site}"`),
     "/security": () => text(...securityHeaders(false).map((h) => `${h.key}: ${h.value}`)),
   }

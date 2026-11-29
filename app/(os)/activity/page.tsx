@@ -1,14 +1,12 @@
 import { connection } from "next/server"
 import { Ext, Header } from "@/components/content"
 import { profile } from "@/content/profile"
+import { shortDate } from "@/lib/dates"
 import { recentActivity } from "@/lib/github.server"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
 export const metadata = pageMetadata("/activity")
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
 
 export default async function Activity() {
   // Rendered per request: prerendering it at build time stalled the build.
@@ -28,7 +26,7 @@ export default async function Activity() {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id}>
-                    <td style={{ whiteSpace: "nowrap" }}><time dateTime={i.at}>{when(i.at)}</time></td>
+                    <td style={{ whiteSpace: "nowrap" }}><time dateTime={i.at}>{shortDate(i.at)}</time></td>
                     <td className="code">{i.repo}</td>
                     <td><Ext href={i.href}>{i.text}</Ext></td>
                   </tr>

@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from "@/lib/plural"
 import { useEffect, useRef, useState } from "react"
 import { idle, listen, nextRound, press, roundDone, rounds, type Simon } from "../../games/simon"
 import { useAppFocus } from "../app-focus"
@@ -60,7 +61,7 @@ export default function SimonSays() {
 
   const message =
     game.state === "idle" ? "Press Start, watch, then repeat."
-    : game.state === "over" ? `Wrong pad. You repeated ${rounds(game)} rounds.`
+    : game.state === "over" ? `Wrong pad. You repeated ${plural(rounds(game), "round")}.`
     : game.state === "watch" ? (lit === null ? "Watch." : `Watch: pad ${lit + 1}`)
     : roundDone(game) ? "Good." : `Your turn: ${game.at} of ${game.sequence.length}.`
 

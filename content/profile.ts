@@ -22,6 +22,27 @@ export const profile: Profile = {
     "Building VulnRadar and its tools: the CLI, the Python SDK and the browser extension.",
     "Working as an online grocery pickup associate at Walmart.",
   ],
+  offTheClock: [
+    {
+      title: "Gaming",
+      body: "My uploads include Call of Duty Advanced Warfare matches and livestreams.",
+      link: { label: "Watch the videos", href: "/videos" },
+    },
+    { title: "Music", body: "My playlist is called Legends Never Die.", link: { label: "Open Music", href: "/music" } },
+    { title: "Linux", body: "I live in the terminal on Linux.", link: { label: "Try the one here", href: "/terminal" } },
+    { title: "Cop videos", body: "As my GitHub profile admits, I spend way too much time watching cop videos." },
+  ],
+  numbers: {
+    asOf: "November 2026",
+    codingHours: "1,280+",
+    languageHours: [
+      { name: "Python", hours: "about 570" },
+      { name: "TypeScript", hours: "about 260" },
+      { name: "PHP", hours: "about 130" },
+      { name: "JavaScript", hours: "about 120" },
+    ],
+    contributions: "about 7,400",
+  },
   focus: [
     {
       title: "Servers and hosting",
@@ -46,15 +67,14 @@ export const profile: Profile = {
   ],
   links: {
     github: "https://github.com/RejectModders",
-    discord: "https://discord.gg/28RuT8WsKT",
+    discord: "https://discord.com/users/418941954252996609",
     wakatime: "https://wakatime.com/@RejectModders",
     site: "https://rejectmodders.dev",
     repo: "https://github.com/RejectModders/rejectmodders.dev",
   },
   socials: [
     { label: "GitHub", handle: "RejectModders", href: "https://github.com/RejectModders" },
-    { label: "Discord profile", handle: "RejectModders", href: "https://discord.com/users/418941954252996609" },
-    { label: "Discord server", handle: "discord.gg/28RuT8WsKT", href: "https://discord.gg/28RuT8WsKT" },
+    { label: "Discord", handle: "RejectModders", href: "https://discord.com/users/418941954252996609" },
     { label: "YouTube", handle: "@RejectModders", href: "https://www.youtube.com/@RejectModders" },
     { label: "WakaTime", handle: "@RejectModders", href: "https://wakatime.com/@RejectModders" },
     { label: "Spotify", handle: "My profile", href: "https://open.spotify.com/user/31tfph3mamrlj4uch76albbptgay" },
@@ -67,5 +87,5 @@ export const profile: Profile = {
     },
   ],
   responseTime: "Usually within 24 hours.",
-  updated: "2026-11-28",
+  updated: "2026-11-29",
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from "@/lib/plural"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { Icon } from "../icons"
@@ -120,7 +121,7 @@ export default function Notes() {
             placeholder="Type here. It saves as you go."
           />
           <p className="pane-note" role="status">
-            {problem || `Saved in this browser as ~/notes/${open}. ${all[open].length} characters.`}
+            {problem || `Saved in this browser as ~/notes/${open}. ${plural(all[open].length, "character")}.`}
           </p>
         </div>
       )}

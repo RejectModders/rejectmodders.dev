@@ -1,5 +1,6 @@
 // Commands about the machine, the open windows and the shell itself, plus a
 // few that are only here for fun.
+import { plural } from "@/lib/plural"
 import { flags, span, type Command, type Io } from "./command"
 import { lookup, resolve, USER } from "./fs"
 import type { Process, Span } from "./types"
@@ -176,7 +177,7 @@ export const systemCommands: Record<string, Command> = {
     group: "System",
     summary: "how long this session has been up",
     usage: "uptime",
-    run: (io) => io.out(`up ${duration(io.host.uptime())}, 1 user, ${io.host.processes().length} windows open`),
+    run: (io) => io.out(`up ${duration(io.host.uptime())}, 1 user, ${plural(io.host.processes().length, "window")} open`),
   },
   env: {
     group: "System",

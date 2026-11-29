@@ -18,7 +18,7 @@ export const friends: Friend[] = friendsJson
 
 export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
-  | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
+  | "activity" | "videos" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
   | "settings" | "system" | "security" | "games" | "music" | "browser" | "calculator" | "notes" | "paint"
   | "pictures" | "photos" | "clock" | "tasks" | "trash" | "privacy" | "terms" | "not-found"
 
@@ -53,6 +53,7 @@ const latest = (dates: IsoDate[]): IsoDate => dates.reduce((a, b) => (a > b ? a 
 const SITE_UPDATED: IsoDate = "2026-11-28"
 /** When the Privacy and Terms pages, and the links to them, last changed. */
 const LEGAL_UPDATED: IsoDate = "2026-11-29"
+const VIDEOS_UPDATED: IsoDate = "2026-11-29"
 
 export const apps: AppDef[] = [
   {
@@ -64,7 +65,7 @@ export const apps: AppDef[] = [
   {
     href: "/about", app: "about", name: "About", path: "~/about", icon: "user", desktop: true, dock: true, index: true,
     title: "About", description: "Who Liam Henry (RejectModders) is: a web developer and hosting company founder from Missouri, what he works on now and where to find him.",
-    updated: profile.updated, keywords: ["bio", "liam", "me", "whoami"],
+    updated: profile.updated, keywords: ["bio", "liam", "me", "whoami", "wakatime", "hours", "contributions", "gaming", "music", "linux", "cop videos", "hobbies"],
   },
   {
     href: "/projects", app: "projects", name: "Projects", path: "~/projects", icon: "code", desktop: true, dock: true, index: true,
@@ -115,6 +116,11 @@ export const apps: AppDef[] = [
     href: "/activity", app: "activity", name: "Activity", path: "~/activity", icon: "chart", desktop: false, index: true,
     title: "Activity", description: "Recent public GitHub activity from RejectModders, refreshed every hour.",
     updated: SITE_UPDATED, keywords: ["github", "commits", "recent"],
+  },
+  {
+    href: "/videos", app: "videos", name: "Videos", path: "~/videos", icon: "play", desktop: false, index: true,
+    title: "Videos", description: "The latest YouTube uploads from RejectModders, including Call of Duty Advanced Warfare matches and livestreams.",
+    updated: VIDEOS_UPDATED, keywords: ["youtube", "gaming", "streams", "call of duty", "channel"],
   },
   {
     href: "/friends", app: "friends", name: "Friends", path: "~/friends", icon: "users", desktop: true, index: true,
@@ -276,6 +282,7 @@ export const vfs: VfsNode = place(
         file("open-source.md", "/open-source"),
         file("friends.md", "/friends"),
         file("activity.log", "/activity"),
+        file("videos.m3u", "/videos"),
         dir("projects", projects.map((p) => file(`${p.slug}.md`, `/projects/${p.slug}`))),
         dir("ventures", ventures.map((v) => file(`${v.slug}.md`, `/ventures/${v.slug}`))),
         dir("games", games.map((g) => file(g.slug, `/games/${g.slug}`))),

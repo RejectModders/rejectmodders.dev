@@ -3,7 +3,7 @@
 
 /** The value of an expression, or null when it cannot be worked out. */
 export function evaluate(input: string): number | null {
-  const tokens = input.replace(/\s+/g, "").match(/\d+\.?\d*|\.\d+|[-+×÷%()]|./g) ?? []
+  const tokens = input.replace(/\s+/g, "").match(/\d+\.?\d*(?:e[+-]\d+)?|\.\d+|[-+×÷%()]|./g) ?? []
   // Far more than anyone types, and it keeps the nesting shallow.
   if (tokens.length > 200) return null
   let at = 0
@@ -31,7 +31,7 @@ export function evaluate(input: string): number | null {
       // A bracket left open at the end is closed for you.
       if (peek() === ")") at++
       else if (at < tokens.length) return NaN
-    } else value = /^[\d.]+$/.test(token ?? "") ? Number(token) : NaN
+    } else value = /^\.?\d/.test(token ?? "") ? Number(token) : NaN
     while (peek() === "%") {
       at++
       value /= 100

@@ -61,6 +61,12 @@ export function StatusLine() {
   const [peek, setPeek] = useState<{ href: string; anchor: HTMLElement } | null>(null)
   const peekTimer = useRef(0)
   const top = stack.at(-1)
+  const row = useRef<HTMLElement>(null)
+  const front = wins.find((w) => w.href === top && !w.min)?.href
+  // However many windows are open, the front one's button is in view.
+  useEffect(() => {
+    row.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [front, wins.length])
   // A window restored from a saved layout has no player until it is shown.
   const music = wins.find((w) => w.app === "music" && w.node)
   const musicShown = Boolean(music && !music.min && music.href === top)
@@ -104,7 +110,14 @@ export function StatusLine() {
         <Mark size={18} />
         <span className="st-label">RejectOS</span>
       </button>
-      <nav className="st-tabs" aria-label="Open windows" onPointerLeave={lookAway}>
+      <nav
+        ref={row}
+        className="st-tabs"
+        aria-label="Open windows"
+        onPointerLeave={lookAway}
+        // The row has no scrollbar, so an ordinary mouse wheel moves it.
+        onWheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)}
+      >
         <ul>
           {wins.map((w, i) => {
             const focused = w.href === top && !w.min

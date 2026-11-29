@@ -36,9 +36,9 @@ export default function Calculator() {
       setDone(true)
     } else {
       const last = sum.at(-1) ?? ""
-      // A second operator replaces the first, except for a minus sign in front of a number.
+      // A second operator replaces what came before, except for a minus sign in front of a number.
       const swap = OPERATOR.test(key) && key !== "-" && OPERATOR.test(last)
-      const base = done && /[\d.(]/.test(key) ? "" : swap ? sum.slice(0, -1) : sum
+      const base = done && /[\d.(]/.test(key) ? "" : swap ? sum.replace(/[-+×÷]+$/, "") : sum
       setSum((base + key).slice(0, 60))
       setDone(false)
     }

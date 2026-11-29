@@ -23,6 +23,14 @@ export const pictures = saved(STORAGE.pictures, (raw) => list<Picture>(raw, (p) 
  */
 export const wallpaperImage = saved(STORAGE.wallpaperImage, (raw) => (isPng(raw) || isPhotoUrl(raw) ? raw : ""))
 
+/** The first drawing-N.png not in use. */
+export function drawingName(taken: { name: string }[]) {
+  const used = new Set(taken.map((p) => p.name))
+  let n = 1
+  while (used.has(`drawing-${n}.png`)) n++
+  return `drawing-${n}.png`
+}
+
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 
 /** Saves a drawing. Returns why it could not, or null. */

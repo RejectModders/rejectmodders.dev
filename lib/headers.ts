@@ -23,7 +23,7 @@ export function csp(dev: boolean): CspDirective[] {
     {
       name: "connect-src",
       value: `'self'${dev ? " ws:" : ""} https://en.wikipedia.org`,
-      why: "Page scripts only talk to this site, and to Wikipedia when you search in the Browser app. GitHub data is fetched on the server.",
+      why: "Page scripts only talk to this site, and to Wikipedia when you search in the Browser app. GitHub and YouTube data is fetched on the server.",
     },
     { name: "frame-src", value: "https://open.spotify.com", why: "The only page shown in a frame is Spotify's player, and only once the Music app is opened." },
     { name: "object-src", value: "'none'", why: "No plugins or embedded objects." },

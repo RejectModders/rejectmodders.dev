@@ -10,7 +10,7 @@ export default function Contact() {
   const ways = [
     { icon: "mail" as const, title: "Email", body: `${profile.email}. Best for anything serious.`, href: `mailto:${profile.email}`, label: "Send an email" },
     { icon: "code" as const, title: "GitHub", body: "github.com/RejectModders. Issues and pull requests welcome.", href: profile.links.github, label: "Open GitHub" },
-    { icon: "users" as const, title: "Discord", body: "Join my server and say hi.", href: profile.links.discord, label: "Join Discord" },
+    { icon: "users" as const, title: "Discord", body: "RejectModders. Send a message and say hi.", href: profile.links.discord, label: "Open Discord" },
   ]
   return (
     <AppWindow href="/contact">

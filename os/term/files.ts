@@ -1,4 +1,5 @@
 // Commands that move around and change the file system.
+import { plural } from "@/lib/plural"
 import { flags, inputs, lines, plain, readFile, span, walk, type Command, type Io } from "./command"
 import { basename, dirname, entries, HOME, join, lookup, may, mkdir, modeString, remove, resolve, size, write, type FsNode } from "./fs"
 import type { Span } from "./types"
@@ -127,7 +128,7 @@ export const fileCommands: Record<string, Command> = {
       }
       draw(found.node, "", 1)
       io.out("")
-      io.out(`${folders} directories, ${count} files`)
+      io.out(`${plural(folders, "directory", "directories")}, ${plural(count, "file")}`)
     },
   },
   find: {

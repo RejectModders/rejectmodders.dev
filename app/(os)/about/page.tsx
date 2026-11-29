@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Go, Header, Socials } from "@/components/content"
+import { Ext, Go, Header, Socials } from "@/components/content"
 import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
 import { pageMetadata } from "@/lib/seo"
@@ -8,6 +8,7 @@ import { AppWindow } from "@/os/app-window"
 export const metadata = pageMetadata("/about")
 
 export default function About() {
+  const { numbers } = profile
   return (
     <AppWindow href="/about">
       <article className="doc">
@@ -55,6 +56,40 @@ export default function About() {
             The full picture, with the projects behind each one, is in <Link href="/skills">Skills</Link>. How I got here is
             in the <Link href="/timeline">Timeline</Link>.
           </p>
+        </section>
+
+        <section aria-labelledby="off">
+          <h2 id="off">Off the clock</h2>
+          <ul className="cards">
+            {profile.offTheClock.map((o) => (
+              <li key={o.title} className="card">
+                <h3>{o.title}</h3>
+                <p>{o.body}</p>
+                {o.link && <Go href={o.link.href} className="card-more">{o.link.label}</Go>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="numbers">
+          <h2 id="numbers">By the numbers</h2>
+          <p>
+            As of {numbers.asOf}: {numbers.codingHours} hours of coding tracked by <Ext href={profile.links.wakatime}>WakaTime</Ext>,
+            all time, and {numbers.contributions} contributions on <Ext href={profile.links.github}>GitHub</Ext> in the past year.
+          </p>
+          <div className="table-wrap">
+            <table className="table">
+              <caption className="sr-only">Hours of coding tracked per language, all time, as of {numbers.asOf}</caption>
+              <thead>
+                <tr><th scope="col">Language</th><th scope="col">Hours</th></tr>
+              </thead>
+              <tbody>
+                {numbers.languageHours.map((l) => (
+                  <tr key={l.name}><td>{l.name}</td><td>{l.hours}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section aria-labelledby="education">

@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from "@/lib/plural"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState, type FormEvent } from "react"
@@ -188,7 +189,7 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
                 className="btn"
                 disabled={busy}
                 onClick={() => {
-                  if (!confirm(`Delete the album "${album.name}" and its ${album.photos.length} photos? This cannot be undone.`)) return
+                  if (!confirm(`Delete the album "${album.name}" and its ${plural(album.photos.length, "photo")}? This cannot be undone.`)) return
                   edit({ op: "delete-album", album: album.id }, "Album deleted.").then((next) => next && setSelected(next.albums[0]?.id ?? ""))
                 }}
               >

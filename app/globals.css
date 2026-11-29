@@ -373,6 +373,8 @@ a:hover { text-decoration-thickness: 2px; }
 .win-phone { display: none; }
 
 .win-body {
+  /* Holds hidden labels inside the scroller, so they cannot make the desktop itself scroll. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -426,7 +428,7 @@ a:hover { text-decoration-thickness: 2px; }
 .st-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--line); }
 .st-mark { color: var(--accent); font-weight: 700; }
 .st-mark .st-label { color: var(--text); }
-.st-tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.st-tabs { position: relative; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .st-tabs ul { list-style: none; display: flex; gap: 4px; }
 .st-tab {
   display: inline-flex; align-items: center; gap: 6px;

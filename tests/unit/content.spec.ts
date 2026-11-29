@@ -10,9 +10,10 @@ import { resume } from "../../content/resume"
 import { skillGroups } from "../../content/skills"
 import { timeline } from "../../content/timeline"
 import { ventures } from "../../content/ventures"
+import { youtube } from "../../content/youtube"
 import { apps, desktopLinks, findRoute, friendProblems, routes, walkVfs } from "../../lib/registry"
 
-const published = JSON.stringify({ profile, projects, apps, resume, skillGroups, timeline, ventures, hire, contributions, friendsJson })
+const published = JSON.stringify({ profile, projects, apps, resume, skillGroups, timeline, ventures, hire, contributions, friendsJson, youtube })
 
 // Importing the registry runs its build checks; these add the rules that
 // matter most for what reaches the public site.

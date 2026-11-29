@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from "@/lib/plural"
 import { useRef, useState, type CSSProperties } from "react"
 import { dark, LIGHTS, newLights, press } from "../../games/lights"
 import { useAppFocus } from "../app-focus"
@@ -46,7 +47,7 @@ export default function LightsOut() {
           <button type="button" className="btn" onClick={() => begin(level)}>New board</button>
         )}
       </GameBar>
-      <Status>{done ? `All dark in ${moves} moves.` : `Turn every lamp off. ${lamps.filter(Boolean).length} still lit.`}</Status>
+      <Status>{done ? `All dark in ${plural(moves, "move")}.` : `Turn every lamp off. ${lamps.filter(Boolean).length} still lit.`}</Status>
       <div className="g-field">
         <div className="g-grid lights" role="group" aria-label="Lamps" data-state={done ? "won" : "playing"} style={{ "--cols": LIGHTS, "--rows": LIGHTS } as CSSProperties}>
           {lamps.map((on, i) => (
