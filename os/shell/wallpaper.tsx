@@ -13,10 +13,24 @@ const traces = [
 ]
 const vias: [number, number][] = [[1100, 180], [700, 520], [1060, 820], [180, 700], [1240, 300]]
 
+// The Arcade floor, in percent of the screen: rows spread out towards the viewer
+// and rays leave one point on the horizon.
+const HORIZON = 66
+const rows = [HORIZON, 67.2, 69.1, 71.9, 75.8, 81.2, 88.6, 98.5]
+const rays = Array.from({ length: 25 }, (_, i) => 50 + (i - 12) * 14)
+
 export function Wallpaper({ desk }: { desk?: boolean }) {
   return (
     <span className={desk ? "wallpaper desk" : "wallpaper"} aria-hidden="true">
-      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+      <svg className="floor" viewBox="0 0 100 100" preserveAspectRatio="none">
+        {rows.map((y) => (
+          <path key={y} d={`M0 ${y}H100`} />
+        ))}
+        {rays.map((x) => (
+          <path key={x} d={`M50 ${HORIZON}L${x} 100`} />
+        ))}
+      </svg>
+      <svg className="circuit" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
         <g className="traces">
           {traces.map((d) => (
             <path key={d} d={d} />

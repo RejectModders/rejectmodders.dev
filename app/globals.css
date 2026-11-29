@@ -198,7 +198,7 @@ a:hover { text-decoration-thickness: 2px; }
   background-image: radial-gradient(var(--dot) 1px, transparent 1.5px);
   background-size: var(--u) var(--u);
 }
-.wallpaper svg { width: 100%; height: 100%; }
+.wallpaper svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .traces path { fill: none; stroke: var(--trace); stroke-width: 2; }
 .traces circle { fill: var(--bg); stroke: var(--trace); stroke-width: 2; }
 .pulses path {
@@ -211,7 +211,7 @@ a:hover { text-decoration-thickness: 2px; }
   animation: pulse linear infinite;
 }
 @keyframes pulse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-[data-wallpaper]:not([data-wallpaper="signal"]) .desk svg, .paper-thumb:not([data-paper="signal"]) svg { display: none; }
+[data-wallpaper]:not([data-wallpaper="signal"]) .desk .circuit, .paper-thumb:not([data-paper="signal"]) .circuit { display: none; }
 /* Hidden paths would otherwise keep animating and costing style work. */
 [data-wallpaper]:not([data-wallpaper="signal"]) .desk .pulses path, .paper-thumb .pulses path { animation: none; }
 [data-wallpaper="blueprint"] .desk, .paper-thumb[data-paper="blueprint"] .wallpaper {
@@ -227,17 +227,16 @@ a:hover { text-decoration-thickness: 2px; }
   background-size: auto;
 }
 [data-wallpaper="picture"] .desk, .paper-thumb[data-paper="picture"] .wallpaper { background-image: var(--wall, none); background-size: cover; background-position: center; }
-/* Found, not offered: a sun going down over a grid. */
+/* Found, not offered: a sun going down behind a grid. The ground is the top layer, so it hides the lower sun. */
 [data-wallpaper="arcade"] .desk, .paper-thumb[data-paper="arcade"] .wallpaper {
   background-color: #1a0f2e;
-  background-image: radial-gradient(circle at 50% 58%, #ffd23f 0 9%, #ff7a59 9.5% 14%, transparent 14.5%), linear-gradient(#1a0f2e 0%, #5c1f63 52%, #d6407c 66%, #140b24 66.2%);
+  background-image: linear-gradient(transparent 66%, #140b24 66%), radial-gradient(circle at 50% 58%, #ffd23f 0 9%, #ff7a59 9.5% 14%, transparent 14.5%), linear-gradient(#1a0f2e 0%, #5c1f63 52%, #d6407c 66%);
   background-size: 100% 100%;
 }
-[data-wallpaper="arcade"] .desk::after, .paper-thumb[data-paper="arcade"] .wallpaper::after {
-  content: ""; position: absolute; left: -50%; right: -50%; bottom: 0; height: 34%;
-  background-image: linear-gradient(#ff5fb0 2px, transparent 2px), linear-gradient(90deg, #ff5fb0 2px, transparent 2px);
-  background-size: calc(var(--u) * 2.5) calc(var(--u) * 1.4); transform: perspective(calc(var(--u) * 10)) rotateX(48deg); transform-origin: bottom; opacity: 0.7;
-}
+.floor { display: none; }
+[data-wallpaper="arcade"] .desk .floor, .paper-thumb[data-paper="arcade"] .floor { display: block; }
+.floor path { fill: none; stroke: #ff5fb0; stroke-width: 1.25; opacity: 0.65; vector-effect: non-scaling-stroke; }
+.paper-thumb .floor path { stroke-width: 0.6; }
 
 .win-layer {
   position: absolute;
