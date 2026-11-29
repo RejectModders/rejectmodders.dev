@@ -1,28 +1,28 @@
-import { NextRequest, NextResponse } from "next/server"
+import { readBody, securityLog } from "@/lib/admin/guard"
 
-// Real CSP reports are a few hundred bytes; anything past this is not a
-// browser-generated report and isn't worth logging.
+// Real CSP reports are a few hundred bytes. The body is cut off at this size
+// and after a few seconds whatever it claims, anything else is dropped, and
+// the answer is always the same so it tells a sender nothing.
 const MAX_REPORT_BYTES = 8 * 1024
+const field = (v: unknown) => (typeof v === "string" ? v.slice(0, 200) : "")
 
-export async function POST(request: NextRequest) {
-  const declaredLength = Number(request.headers.get("content-length") ?? 0)
-  if (declaredLength > MAX_REPORT_BYTES) {
-    return new NextResponse(null, { status: 413 })
-  }
-
-  try {
-    const text = await request.text()
-    if (text.length > MAX_REPORT_BYTES) {
-      return new NextResponse(null, { status: 413 })
+export async function POST(request: Request) {
+  const bytes = await readBody(request, MAX_REPORT_BYTES, 5000).catch(() => null)
+  if (bytes?.length) {
+    try {
+      // Either the old report-uri shape or the Reporting API list.
+      const data = JSON.parse(new TextDecoder().decode(bytes))
+      const r = Array.isArray(data) ? data[0]?.body : data?.["csp-report"]
+      if (r && typeof r === "object") {
+        securityLog("csp.violation", {
+          page: field(r.documentURL ?? r["document-uri"]),
+          directive: field(r.effectiveDirective ?? r["effective-directive"] ?? r["violated-directive"]),
+          blocked: field(r.blockedURL ?? r["blocked-uri"]),
+        })
+      }
+    } catch {
+      // Not a report.
     }
-    const body = JSON.parse(text)
-    // Log CSP violations server-side - swap for a real reporting service if needed
-    console.warn("[CSP Violation]", JSON.stringify(body, null, 2))
-  } catch {
-    // ignore malformed bodies
   }
-
-  return new NextResponse(null, { status: 204 })
+  return new Response(null, { status: 204 })
 }
-
-

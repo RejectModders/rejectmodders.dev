@@ -1,0 +1,71 @@
+name: Weekly SEO check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-seo
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Check the live site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-fund
+      - name: Robots, sitemap, metadata, cards, links, old addresses and security.txt
+        env:
+          # Optional. Adds field data from PageSpeed Insights.
+          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/seo-check.mjs https://rejectmodders.dev 2>&1 | tee "$RUNNER_TEMP/seo.log"
+      - name: Lighthouse on mobile and desktop
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          npx playwright install --with-deps chromium
+          bash scripts/install-lighthouse.sh "$RUNNER_TEMP/lighthouse"
+          LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" \
+            node scripts/lighthouse.mjs https://rejectmodders.dev 2>&1 | tee "$RUNNER_TEMP/lighthouse.log"
+      - name: Open or update the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/issue.md"
+          {
+            echo "The weekly check of the live site failed: $RUN"
+            for log in seo lighthouse; do
+              if [ -f "$RUNNER_TEMP/$log.log" ]; then
+                printf '\n```\n'
+                tail -n 60 "$RUNNER_TEMP/$log.log"
+                printf '```\n'
+              fi
+            done
+          } > "$body"
+          gh label create seo-weekly --color B3261E --description "Weekly SEO check" --force
+          number=$(gh issue list --label seo-weekly --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$body"
+          else
+            gh issue create --title "Weekly SEO check failed" --label seo-weekly --body-file "$body"
+          fi

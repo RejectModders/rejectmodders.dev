@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # The weekly health run calls this whole file again.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Install, audit, lint, types, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Clean install without deprecation warnings
+        run: |
+          set -o pipefail
+          npm ci --no-fund 2>&1 | tee "$RUNNER_TEMP/install.log"
+          ! grep -i "deprecat" "$RUNNER_TEMP/install.log" || exit 1
+          ! grep -n '"deprecated"' package-lock.json || exit 1
+      - name: Production install without deprecation warnings
+        run: |
+          set -o pipefail
+          mkdir "$RUNNER_TEMP/production"
+          cp package.json package-lock.json "$RUNNER_TEMP/production/"
+          cd "$RUNNER_TEMP/production"
+          npm ci --omit=dev --no-fund 2>&1 | tee install.log
+          ! grep -i "deprecat" install.log || exit 1
+          npm audit --omit=dev --audit-level=low
+      - name: Audit
+        run: npm audit --audit-level=low
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npx next typegen && npm run typecheck
+      - name: Build
+        run: npm run build
+
+  specs:
+    name: Specs (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=unit --project=desktop --project=phone --project=chromium-*
+          - engine: firefox
+            projects: --project=desktop-firefox --project=firefox-*
+          - engine: webkit
+            projects: --project=desktop-webkit --project=phone-webkit --project=webkit-*
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - name: Playwright
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          set -f
+          npx playwright test $PROJECTS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-${{ matrix.engine }}
+          path: test-results
+          retention-days: 7
+
+  lighthouse:
+    name: Lighthouse budgets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Lighthouse on mobile and desktop
+        run: |
+          bash scripts/install-lighthouse.sh "$RUNNER_TEMP/lighthouse"
+          npm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors --silent --output /dev/null http://localhost:3001/robots.txt
+          LIGHTHOUSE_CLI="$RUNNER_TEMP/lighthouse/node_modules/lighthouse/cli/index.js" node scripts/lighthouse.mjs http://localhost:3001
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks 8.30.1 and check its digest
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan the files
+        run: '"$RUNNER_TEMP/gitleaks" dir . --redact --verbose'
+      - name: Scan the new commits
+        env:
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A first push or a scheduled run has no earlier commit to start from.
+          if [ -n "$FROM" ] && git cat-file -e "$FROM^{commit}" 2>/dev/null; then
+            "$RUNNER_TEMP/gitleaks" git . --redact --verbose --log-opts="$FROM..HEAD"
+          else
+            "$RUNNER_TEMP/gitleaks" git . --redact --verbose --log-opts="--max-count=20"
+          fi

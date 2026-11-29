@@ -1,0 +1,119 @@
+[
+  {
+    "name": "Amanda",
+    "isGF": true,
+    "github": null,
+    "twitter": null,
+    "website": "https://littlerahbit.com",
+    "youtube": null,
+    "avatar": "/friends/amanda.png"
+  },
+  {
+    "name": "HD",
+    "isGF": false,
+    "github": null,
+    "twitter": null,
+    "website": "https://realhd.dev",
+    "youtube": null,
+    "avatar": null
+  },
+  {
+    "name": "joe?",
+    "isGF": false,
+    "github": "https://github.com/dbcaa",
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": null
+  },
+  {
+    "name": "Jiggly Balls",
+    "isGF": false,
+    "github": "https://github.com/Jiggly-Balls",
+    "twitter": null,
+    "website": "https://krish-space.is-a.dev/",
+    "youtube": "https://www.youtube.com/@Jiggly-Balls",
+    "avatar": null
+  },
+  {
+    "name": "Alex Gallego",
+    "isGF": false,
+    "github": "https://github.com/alexgallego2005",
+    "twitter": null,
+    "website": "https://nyalex.dev",
+    "youtube": null,
+    "avatar": null
+  },
+  {
+    "name": "FeralHS",
+    "isGF": false,
+    "github": null,
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": "/friends/feralhs.gif"
+  },
+  {
+    "name": "Wolf",
+    "isGF": false,
+    "github": "https://github.com/wolf4605",
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": null
+  },
+  {
+    "name": "weebuhd",
+    "isGF": false,
+    "github": null,
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": "/friends/weebuhd.gif"
+  },
+  {
+    "name": "CrownScorpion",
+    "isGF": false,
+    "github": "https://github.com/CrownScorpion",
+    "twitter": "https://x.com/CrownScorpo",
+    "website": null,
+    "youtube": "https://www.youtube.com/@crownscorpion",
+    "avatar": null
+  },
+  {
+    "name": "googoobarman",
+    "isGF": false,
+    "github": null,
+    "twitter": null,
+    "website": null,
+    "youtube": "https://www.youtube.com/@googoobarman",
+    "avatar": null
+  },
+  {
+    "name": "ruby da cherry",
+    "isGF": false,
+    "github": null,
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": "/friends/ruby-da-cherry.jpg"
+  },
+  {
+    "name": "HotPocket",
+    "isGF": false,
+    "github": "https://github.com/gavpherk",
+    "twitter": null,
+    "website": null,
+    "youtube": null,
+    "avatar": null
+  },
+  {
+    "name": "FedxD",
+    "isGF": false,
+    "github": "https://github.com/KazimFedxD",
+    "twitter": null,
+    "website": "https://fedxd.net/",
+    "youtube": null,
+    "avatar": null
+  }
+]
