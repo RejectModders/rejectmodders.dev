@@ -2,22 +2,16 @@
 
 import { useEffect, useRef, useState } from "react"
 import { getPrefs, prefersReducedMotion } from "../prefs"
-import { useOs, wm } from "../wm/store"
+import { wm } from "../wm/store"
 import { bootLog } from "./boot-log"
-
-/** The full boot log. Plays only from Power, Restart or the reboot command. */
-export function BootSequence({ version }: { version: string }) {
-  const rebooting = useOs((s) => s.power === "restart")
-  if (!rebooting) return null
-  return <BootLog version={version} />
-}
 
 function finish() {
   wm.reset()
   wm.setPower("on")
 }
 
-function BootLog({ version }: { version: string }) {
+/** The full boot log. The Shell draws it only on Power, Restart or the reboot command. */
+export function BootSequence({ version }: { version: string }) {
   const all = bootLog(version)
   const [still] = useState(() => prefersReducedMotion())
   const [skip] = useState(() => getPrefs().bootLog === "off")

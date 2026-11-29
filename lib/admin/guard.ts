@@ -3,6 +3,7 @@
 // the CSRF token matches it. Responses never say which check failed beyond
 // what the owner needs, and logs carry no secrets.
 import { adminConfig, type AdminConfig } from "../gallery/config"
+import { textNotFound } from "../http"
 import { GalleryError } from "../gallery/store"
 import { checkCsrf, COOKIE, readSession } from "./auth"
 
@@ -11,7 +12,8 @@ const NO_STORE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofoll
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { ...NO_STORE, ...headers } })
 
-export const notFound = () => new Response("Not found", { status: 404, headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8" } })
+/** Takes no arguments, so it can also be a route handler. */
+export const notFound = () => textNotFound(NO_STORE)
 
 /** One line per security event. Only the event, the limiter key and a reason. */
 export function securityLog(event: string, fields: Record<string, string | number> = {}) {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { usePrefs } from "../prefs"
 import { Tabs } from "../tabs"
-import { addMonths, elapsed, formatTime, longDate, monthGrid } from "../time"
+import { addMonths, elapsed, formatDate, formatTime, longDate, monthGrid } from "../time"
 import { lap, pauseTimer, resetTimer, resetWatch, startTimer, timeLeft, toggleWatch, useTimers, watchTime } from "../timers"
 import { useAppFocus } from "./app-focus"
 // The taskbar calendar uses this module without the app loader.
@@ -88,13 +88,13 @@ export function Calendar() {
     <div className="clock-panel">
       <div className="month-head">
         <button type="button" className="btn" aria-label="Previous month" onClick={() => setDay(addMonths(day, -1))}>&lt;</button>
-        <h2 aria-live="polite">{day.toLocaleDateString([], { month: "long", year: "numeric" })}</h2>
+        <h2 aria-live="polite">{formatDate(day, { month: "long", year: "numeric" })}</h2>
         <button type="button" className="btn" aria-label="Next month" onClick={() => setDay(addMonths(day, 1))}>&gt;</button>
         <button type="button" className="btn" onClick={() => setDay(new Date())}>Today</button>
       </div>
       <table className="month">
         <thead>
-          <tr>{days.slice(0, 7).map((d) => <th key={d.getDay()} scope="col" abbr={d.toLocaleDateString([], { weekday: "long" })}>{d.toLocaleDateString([], { weekday: "short" })}</th>)}</tr>
+          <tr>{days.slice(0, 7).map((d) => <th key={d.getDay()} scope="col" abbr={formatDate(d, { weekday: "long" })}>{formatDate(d, { weekday: "short" })}</th>)}</tr>
         </thead>
         <tbody ref={body} onKeyDown={keys}>
           {Array.from({ length: 6 }, (_, week) => (

@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Ext, Header } from "@/components/content"
 import { profile } from "@/content/profile"
 import { pageMetadata } from "@/lib/seo"
@@ -32,6 +33,10 @@ export default function System() {
           <li><Ext href={`${profile.links.repo}/releases`} className="btn btn-primary">Release notes</Ext></li>
           <li><Ext href={profile.links.repo} className="btn">Source code</Ext></li>
         </ul>
+        <p className="row" style={{ marginTop: 12 }}>
+          <Link href="/privacy" prefetch={false}>Privacy</Link>
+          <Link href="/terms" prefetch={false}>Terms</Link>
+        </p>
         <section aria-labelledby="this">
           <h2 id="this">This computer</h2>
           <ComputerFacts />

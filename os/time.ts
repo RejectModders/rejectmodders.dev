@@ -1,8 +1,21 @@
 // Times and dates as the visitor chose to read them, and the calendar's grid.
 import type { Prefs } from "./options"
 
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * Formats a date in the visitor's language. Making a formatter is slow and
+ * clocks ask every second, so each kind is made once.
+ */
+export function formatDate(at: Date, options: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(options)
+  let formatter = formatters.get(key)
+  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat([], options)))
+  return formatter.format(at)
+}
+
 export function formatTime(at: Date, clock: Prefs["clock"], seconds = false, timeZone?: string) {
-  return at.toLocaleTimeString([], {
+  return formatDate(at, {
     hour: "2-digit",
     minute: "2-digit",
     second: seconds ? "2-digit" : undefined,
@@ -11,7 +24,7 @@ export function formatTime(at: Date, clock: Prefs["clock"], seconds = false, tim
   })
 }
 
-export const longDate = (at: Date) => at.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+export const longDate = (at: Date) => formatDate(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 
 /** The six weeks, Sunday first, that show a month. */
 export function monthGrid(year: number, month: number) {

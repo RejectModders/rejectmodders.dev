@@ -209,6 +209,8 @@ a:hover { text-decoration-thickness: 2px; }
 }
 @keyframes pulse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 [data-wallpaper]:not([data-wallpaper="signal"]) .wallpaper svg { display: none; }
+/* Hidden paths would otherwise keep animating and costing style work. */
+[data-wallpaper]:not([data-wallpaper="signal"]) .pulses path { animation: none; }
 [data-wallpaper="blueprint"] .wallpaper, .paper-thumb[data-paper="blueprint"] {
   background-image: linear-gradient(var(--trace) 1px, transparent 1px), linear-gradient(90deg, var(--trace) 1px, transparent 1px), linear-gradient(var(--trace) 2px, transparent 2px), linear-gradient(90deg, var(--trace) 2px, transparent 2px);
   background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
@@ -1062,8 +1064,9 @@ dialog::backdrop { background: var(--backdrop); }
   .dock-item svg { color: var(--accent); }
   html:has(.win[data-focused]:not([data-app="home"])) { overflow: hidden; }
   /* On a phone the wallpaper is mostly hidden, and its endless animation costs
-     enough to delay the page, so it stands still. */
+     enough to delay the page, so it is hidden and its animation stopped. */
   .pulses { display: none; }
+  .pulses path { animation: none; }
   /* A full screen app covers the dock, so keyboards and screen readers skip it too. */
   html:has(.win[data-focused]:not([data-app="home"])) .dock { visibility: hidden; }
 }

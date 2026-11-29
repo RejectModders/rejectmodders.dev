@@ -3,6 +3,7 @@
 // what apps that crop the image to a square keep.
 import { ImageResponse } from "next/og"
 import { CARD_SIZE, cards } from "@/lib/cards"
+import { textNotFound } from "@/lib/http"
 import { MARK_CUT } from "@/os/mark"
 
 export const dynamic = "force-static"
@@ -17,7 +18,7 @@ const colour = { bg: "#14110f", surface: "#1b1714", bar: "#231e1a", line: "#5a4b
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const key = (await params).path.join("/").replace(/\.png$/, "")
   const card = cards.find((c) => c.key === key)
-  if (!card) return new Response("Not found", { status: 404 })
+  if (!card) return textNotFound()
   const size = card.title.length <= 12 ? 82 : card.title.length <= 24 ? 60 : 46
   return new ImageResponse(
     (

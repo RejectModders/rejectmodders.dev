@@ -41,6 +41,10 @@ Set these where the service gets its environment (a systemd unit's
 | `ADMIN_ORIGIN` | Optional. Defaults to `https://rejectmodders.dev`. Changes from any other origin are refused. |
 | `ADMIN_CLIENT_IP_HEADER` | Optional. Defaults to `cf-connecting-ip`. See section 4. |
 
+Run exactly one server process (no cluster mode, no second instance on the
+same folder). Sessions, sign in limits and the order of writes to the photo
+index are kept in that process's memory.
+
 Restart the service. If a value is missing or weak the admin area stays off
 and the log says which variable is wrong (never its value). Without
 `GALLERY_DIR` the Photos app shows its empty state.

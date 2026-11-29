@@ -20,7 +20,7 @@ export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
   | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
   | "settings" | "system" | "security" | "games" | "music" | "browser" | "calculator" | "notes" | "paint"
-  | "pictures" | "photos" | "clock" | "tasks" | "trash" | "not-found"
+  | "pictures" | "photos" | "clock" | "tasks" | "trash" | "privacy" | "terms" | "not-found"
 
 export interface RouteEntry {
   href: string
@@ -51,6 +51,8 @@ export interface AppDef extends RouteEntry {
 
 const latest = (dates: IsoDate[]): IsoDate => dates.reduce((a, b) => (a > b ? a : b))
 const SITE_UPDATED: IsoDate = "2026-11-28"
+/** When the Privacy and Terms pages, and the links to them, last changed. */
+const LEGAL_UPDATED: IsoDate = "2026-11-29"
 
 export const apps: AppDef[] = [
   {
@@ -187,7 +189,17 @@ export const apps: AppDef[] = [
   {
     href: "/system", app: "system", name: "About this computer", path: "/etc/os-release", icon: "computer", desktop: false, index: true,
     title: "About this computer", description: "About RejectOS: its version, what this computer really is, the release notes and credits for the icons and fonts.",
-    updated: SITE_UPDATED, keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
+    updated: LEGAL_UPDATED, keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
+  },
+  {
+    href: "/privacy", app: "privacy", name: "Privacy", path: "~/privacy", icon: "lock", desktop: false, index: true,
+    title: "Privacy", description: "What this site keeps in your browser, which other services it contacts, what the server logs and how to ask about it.",
+    updated: LEGAL_UPDATED, keywords: ["data", "cookies", "storage", "logs", "policy", "legal"],
+  },
+  {
+    href: "/terms", app: "terms", name: "Terms", path: "~/terms", icon: "document", desktop: false, index: true,
+    title: "Terms", description: "The terms for using this site: no warranty, files kept only in your browser, fair use and other services.",
+    updated: LEGAL_UPDATED, keywords: ["conditions", "rules", "legal"],
   },
   {
     href: "/settings", app: "settings", name: "Settings", path: "~/settings", icon: "sliders", desktop: true, index: false,

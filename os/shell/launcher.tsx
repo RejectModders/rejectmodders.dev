@@ -3,7 +3,7 @@
 // The start menu: search at the top, every app and game below it, and the
 // power buttons along the bottom. Ctrl+K opens it too.
 import { useEffect, useId, useMemo, useRef, useState } from "react"
-import type { LauncherEntry } from "@/lib/registry"
+import { launcherIndex, type LauncherEntry } from "@/lib/registry"
 import { Icon, type IconName } from "../icons"
 import { useOs, wm } from "../wm/store"
 import { powerItems } from "./power-items"
@@ -26,7 +26,7 @@ export function score(entry: LauncherEntry, words: string[]) {
 const byName = (a: LauncherEntry, b: LauncherEntry) => a.name.localeCompare(b.name)
 const POWER_ICONS: IconName[] = ["lock", "moon", "reload", "power"]
 
-export function Launcher({ index }: { index: LauncherEntry[] }) {
+export function Launcher() {
   const open = useOs((s) => s.launcher)
   const wins = useOs((s) => s.wins)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -48,7 +48,7 @@ export function Launcher({ index }: { index: LauncherEntry[] }) {
   const groups = useMemo((): [string, LauncherEntry[]][] => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     if (words.length) {
-      const found = index
+      const found = launcherIndex
         .map((e) => ({ e, s: score(e, words) }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)
@@ -59,11 +59,11 @@ export function Launcher({ index }: { index: LauncherEntry[] }) {
     const running = wins.map((w) => ({ href: w.href, name: w.name, path: w.path, icon: w.icon, kind: "Open window", keywords: "" }))
     const all: [string, LauncherEntry[]][] = [
       ["Open windows", running],
-      ["Apps", index.filter((e) => e.kind === "App").sort(byName)],
-      ["Games", index.filter((e) => e.kind === "Games").sort(byName)],
+      ["Apps", launcherIndex.filter((e) => e.kind === "App").sort(byName)],
+      ["Games", launcherIndex.filter((e) => e.kind === "Games").sort(byName)],
     ]
     return all.filter(([, list]) => list.length)
-  }, [query, index, wins])
+  }, [query, wins])
   const results = groups.flatMap(([, list]) => list)
 
   useEffect(() => {

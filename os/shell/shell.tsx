@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
 import { Activity, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
-import type { LauncherEntry } from "@/lib/registry"
 import { watchSecretKeys } from "../eggs"
 import { useContextMenu, type MenuItem } from "../menu"
 import { notify } from "../notify"
@@ -13,19 +12,24 @@ import { openSettings } from "../settings-section"
 import { load, save, STORAGE } from "../storage"
 import { getState, restoreLayout, saveLayout, subscribe, useOs, wm, type Layout } from "../wm/store"
 import { WindowFrame } from "../wm/window-frame"
-import { BootSequence } from "./boot-sequence"
 import { ICONS, moveIcons, placeIcons, resetIcons } from "./icon-positions"
 import { useScreensaver } from "./idle"
-import { Launcher } from "./launcher"
 import { linkItems } from "./link-items"
 import { powerItems } from "./power-items"
 import { isSelectClick, openItems, selectedIn, useSelection } from "./selection"
-import { Shortcuts } from "./shortcuts"
 import { StatusLine } from "./status-line"
-import { Toasts } from "./tray"
+import { useEver, useIdle, usePart } from "./later"
 
-// Fetched the first time the machine locks, sleeps or shuts down.
+// None of this is needed for the first screen, so each part is fetched when it
+// is wanted: the power screens when the machine locks, sleeps or shuts down,
+// the boot log on a restart, the search and shortcut sheets the first time
+// they open, and the notices once the page has gone quiet.
 const PowerScreens = dynamic(() => import("./power-screens"), { ssr: false })
+const BootSequence = dynamic(() => import("./boot-sequence").then((m) => m.BootSequence), { ssr: false })
+// The search takes typing at once, so it is loaded by hand (see usePart).
+const loadLauncher = () => import("./launcher")
+const Shortcuts = dynamic(() => import("./shortcuts").then((m) => m.Shortcuts), { ssr: false })
+const Toasts = dynamic(() => import("./toasts").then((m) => m.Toasts), { ssr: false })
 
 const layoutFor = (w: number): Layout => (w < 768 ? "phone" : w < 1024 ? "tablet" : "desktop")
 
@@ -38,11 +42,10 @@ interface ShellProps {
   icons: ReactNode
   dock: ReactNode
   wallpaper: ReactNode
-  index: LauncherEntry[]
   version: string
 }
 
-export function Shell({ children, icons, dock, wallpaper, index, version }: ShellProps) {
+export function Shell({ children, icons, dock, wallpaper, version }: ShellProps) {
   const router = useRouter()
   const pathname = usePathname()
   const wins = useOs((s) => s.wins)
@@ -50,6 +53,10 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
   const announce = useOs((s) => s.announce)
   const power = useOs((s) => s.power)
   const ready = useOs((s) => s.ready)
+  const held = useOs((s) => s.held)
+  const launcher = usePart(loadLauncher, useOs((s) => s.launcher))
+  const shortcuts = useEver(useOs((s) => s.shortcuts))
+  const idle = useIdle()
   const { wallpaper: paper } = usePrefs()
   const picture = wallpaperImage.use()
   const [menu, openMenu] = useContextMenu("Desktop")
@@ -227,7 +234,7 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
       >
         {children}
         {wins.map((w) =>
-          w.node ? (
+          w.node && w.href !== held ? (
             <Activity key={w.href} mode={w.min ? "hidden" : "visible"}>
               <WindowFrame win={w} focused={w.href === top && !w.min} z={stack.indexOf(w.href) + 1}>
                 {w.node}
@@ -239,10 +246,10 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
       {icons}
       {dock}
       <StatusLine />
-      <Launcher index={index} />
-      <Shortcuts />
-      <Toasts />
-      <BootSequence version={version} />
+      {launcher && <launcher.Launcher />}
+      {shortcuts && <Shortcuts />}
+      {idle && <Toasts />}
+      {power === "restart" && <BootSequence version={version} />}
       {power !== "on" && <PowerScreens />}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announce}

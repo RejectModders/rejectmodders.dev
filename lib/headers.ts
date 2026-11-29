@@ -1,7 +1,7 @@
 // Security headers for every response. next.config.ts sends these and the
 // Posture app explains them, from this one list, so the page cannot drift
 // from what the server actually sends.
-const SITE_URL = "https://rejectmodders.dev"
+import { SITE_URL } from "./site"
 
 export interface CspDirective {
   name: string

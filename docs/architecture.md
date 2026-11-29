@@ -8,6 +8,8 @@ RejectOS is a Next.js App Router site with React and TypeScript. It has four run
 - `app/(os)/layout.tsx` renders the shell around every page.
 - Each page is a Server Component that puts its content in a window (`os/app-window.tsx`). The HTML therefore holds the real content, and the site reads and links with JavaScript turned off.
 - Once the page is live, `os/shell/shell.tsx` keeps the windows it has already received, so opening another app keeps the first one on screen. The window manager's state is one small store (`os/wm/store.ts`) on `useSyncExternalStore`.
+- If the first page is only text and links (the `STILL` list in `os/app-window.tsx`), its window is not rebuilt when the page goes live. It stays where the server drew it and the shell takes it over when you move to another page. Apps with state of their own are drawn by the shell from the start.
+- The start menu, the shortcut sheet, notices, the restart log and the power screens are loaded when first needed.
 - Opening a window adds a history entry, focusing one replaces the address, and closing one hands the address to the next. On phones windows are full screen and Back closes them.
 
 ## One source for content

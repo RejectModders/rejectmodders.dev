@@ -8,7 +8,7 @@ import { useContextMenu } from "../menu"
 import { useNotices } from "../notify"
 import { setPrefs, usePrefs, type ThemePref } from "../prefs"
 import { useFlyout } from "../flyout"
-import { formatTime } from "../time"
+import { formatDate, formatTime } from "../time"
 import { clearLayout, getState, useOs, wm, type Win } from "../wm/store"
 import { powerItems } from "./power-items"
 import { Preview } from "./preview"
@@ -34,7 +34,7 @@ function Clock({ onClick, open }: { onClick: (e: React.MouseEvent<HTMLElement>) 
   return (
     <button type="button" className="st-btn st-clock" aria-haspopup="dialog" aria-expanded={open} title="Calendar" onClick={onClick}>
       <time>{now ? formatTime(now, clock, seconds === "on") : ""}</time>
-      {date === "on" && <span>{now?.toLocaleDateString([], { day: "numeric", month: "short" })}</span>}
+      {date === "on" && <span>{now && formatDate(now, { day: "numeric", month: "short" })}</span>}
       <span className="sr-only">, open the calendar</span>
     </button>
   )

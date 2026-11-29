@@ -6,6 +6,7 @@ The site is one Node process (`next start`) behind a proxy or CDN. There is no d
 
 - Node 22.12 or newer, and git.
 - A process manager that restarts the app and supplies its environment (systemd, a hosting panel, or similar).
+- Exactly one server process. Admin sessions, sign in limits and the queue that writes the photo index live in its memory, so with a cluster mode or a second instance the owner is signed out at random, the limits multiply and two edits at once can lose one. During a release, stop the old process before the new one takes over.
 - HTTPS in front of it. The security headers assume the public site is only reached over HTTPS.
 
 ## Settings

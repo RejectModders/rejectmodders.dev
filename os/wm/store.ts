@@ -6,8 +6,10 @@
 // rendered content. That component hands the content node to this store
 // (mount) and the Shell renders every stored window. When the router moves
 // to another page the old page unmounts, but its node stays here, so the
-// window stays open with its scroll and state. Focus changes rewrite the URL
-// with history.replaceState, which Next's router accepts without fetching.
+// window stays open with its scroll and state. The one window left where the
+// server drew it (held) joins the others when its page unmounts (release).
+// Focus changes rewrite the URL with history.replaceState, which Next's
+// router accepts without fetching.
 import { useSyncExternalStore, type ReactNode } from "react"
 import type { IconName } from "../icons"
 import { load, PREFIX, save, STORAGE } from "../storage"
@@ -48,6 +50,8 @@ interface State {
   wins: Win[]
   /** Hrefs from bottom to top. */
   stack: string[]
+  /** The window its own page still draws, which the Shell must not draw again. */
+  held: string | null
   ready: boolean
   layout: Layout
   launcher: boolean
@@ -64,6 +68,7 @@ interface Navigator {
 const initial: State = {
   wins: [],
   stack: [],
+  held: null,
   ready: false,
   layout: "desktop",
   launcher: false,
@@ -83,6 +88,8 @@ let queue: string[] = []
 /** Last URL this store wrote itself, so the URL sync can ignore it. */
 let written: string | null = null
 const openers = new Map<string, Element>()
+/** What had focus in a held window as its page left, taking the element with it. */
+let departed: Element | null = null
 const openedInApp = new Set<string>()
 
 function set(patch: Partial<State>) {
@@ -177,8 +184,9 @@ function open(meta: WinMeta, node: ReactNode) {
   prunePhone(meta.href)
   if (state.ready) {
     openedInApp.add(meta.href)
-    const active = document.activeElement
-    if (active && active !== document.body) openers.set(meta.href, active)
+    const active = document.activeElement === document.body ? departed : document.activeElement
+    if (active) openers.set(meta.href, active)
+    departed = null
     announce(`Opened ${meta.name}`)
     focusWindow(meta.href)
   }
@@ -200,8 +208,10 @@ export const wm = {
   },
 
   /** Called by the page's <Window> whenever the router renders it. */
-  mount(meta: WinMeta, node: ReactNode) {
+  mount(meta: WinMeta, node: ReactNode, still = false) {
     routed = { meta, node }
+    // Only a page that arrived with the site can be left where it is.
+    if (still && !state.ready) set({ held: meta.href })
     const existing = find(meta.href)
     if (existing) {
       const wasEmpty = existing.node === null
@@ -216,6 +226,21 @@ export const wm = {
       open(meta, node)
       requestAnimationFrame(drain)
     }
+  },
+
+  /**
+   * The held window's page is leaving, so the Shell takes over drawing it,
+   * at the same scroll position.
+   */
+  release(href: string) {
+    if (state.held !== href) return
+    const body = () => document.querySelector(`[data-win="${CSS.escape(href)}"] .win-body`)
+    const old = body()
+    const top = old?.scrollTop ?? 0
+    const active = document.activeElement
+    if (active && old?.closest(".win")?.contains(active)) departed = active
+    set({ held: null })
+    if (top) requestAnimationFrame(() => body()?.scrollTo({ top, behavior: "instant" }))
   },
 
   /** The URL changed by a link, Back or Forward. Bring its window forward. */
@@ -261,7 +286,14 @@ export const wm = {
       writeUrl("/")
       document.title = "RejectOS"
     }
-    if (opener?.isConnected) (opener as HTMLElement).focus()
+    // A link in a window that has since been drawn again is found by its address.
+    const address = opener?.getAttribute("href")
+    const back = opener?.isConnected
+      ? opener
+      : address
+        ? document.querySelector(`.win:not([data-win="${CSS.escape(href)}"]) a[href="${CSS.escape(address)}"]`)
+        : null
+    if (back) (back as HTMLElement).focus()
     else if (next) focusWindow(next.href)
   },
 

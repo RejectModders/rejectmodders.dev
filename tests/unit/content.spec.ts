@@ -61,8 +61,6 @@ test("friends.json pull requests cannot add unsafe links or claim the partner ca
 })
 
 test("friend avatars are small images of the type their name says", () => {
-  // Files from before the 200 KB rule may stay, but never grow.
-  const older: Record<string, number> = { "amanda.png": 2_375_634, "feralhs.gif": 689_335, "weebuhd.gif": 2_759_151 }
   const magic: Record<string, (b: Buffer) => boolean> = {
     png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
     jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -73,7 +71,7 @@ test("friend avatars are small images of the type their name says", () => {
     if (!f.avatar) continue
     const name = f.avatar.slice("/friends/".length)
     const bytes = readFileSync(`public/friends/${name}`)
-    expect(bytes.length, name).toBeLessThanOrEqual(older[name] ?? 200 * 1024)
+    expect(bytes.length, name).toBeLessThanOrEqual(200 * 1024)
     expect(magic[name.split(".").pop()!](bytes), `${name} is not the type its name says`).toBe(true)
   }
 })

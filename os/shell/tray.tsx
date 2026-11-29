@@ -1,7 +1,7 @@
 "use client"
 
 // What opens from the tray: volume, a network that is openly pretend, the
-// notification centre, the calendar and the passing notices themselves.
+// notification centre and the calendar.
 import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import { Icon } from "../icons"
@@ -82,7 +82,7 @@ export function VolumePanel() {
   )
 }
 
-function NoticeRow({ notice, onLeave }: { notice: Notice; onLeave?: () => void }) {
+export function NoticeRow({ notice, onLeave }: { notice: Notice; onLeave?: () => void }) {
   const { clock } = usePrefs()
   return (
     <>
@@ -134,34 +134,5 @@ export function CalendarPanel({ onLeave }: { onLeave: () => void }) {
       <Calendar />
       <button type="button" className="btn" onClick={() => { onLeave(); wm.go("/clock") }}>Open Clock</button>
     </>
-  )
-}
-
-const TOAST_MS = 7000
-
-/** The newest notice, shown briefly over the desktop unless Do not disturb is on. */
-export function Toasts() {
-  const notices = useNotices()
-  const { toasts } = usePrefs()
-  const [gone, setGone] = useState(0)
-  const [held, setHeld] = useState(false)
-  const latest = notices[0]
-
-  useEffect(() => {
-    if (!latest || held) return
-    const id = setTimeout(() => setGone(latest.id), TOAST_MS)
-    return () => clearTimeout(id)
-  }, [latest, held])
-
-  const fresh = toasts === "on" && latest && !latest.read && latest.id > gone ? latest : null
-  return (
-    <div className="toasts" role="log" aria-label="New notification">
-      {fresh && (
-        // Resting the pointer or the keyboard on it keeps it there.
-        <div key={fresh.id} className="toast" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-          <NoticeRow notice={fresh} />
-        </div>
-      )}
-    </div>
   )
 }
