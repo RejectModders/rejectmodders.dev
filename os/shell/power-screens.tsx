@@ -83,7 +83,6 @@ function Sleep() {
         type="button"
         className="saver-surface"
         data-play
-        aria-label="Wake RejectOS"
         onClick={wake}
         onKeyDown={(e) => {
           e.preventDefault()
@@ -102,7 +101,7 @@ function Sleep() {
             <span className="saver-clock">{formatTime(now, clock)}</span>
           </span>
         </span>
-        <span className="saver-hint">Press any key or click to wake</span>
+        <span className="saver-hint">Press any key or click to wake RejectOS</span>
       </button>
     </Screen>
   )

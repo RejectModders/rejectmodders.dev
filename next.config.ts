@@ -1,5 +1,8 @@
 import type { NextConfig } from "next"
 import { securityHeaders } from "./lib/headers"
+// Every address an earlier version of the site served and this one does not:
+// "moved" ones redirect for good, "gone" ones answer 410 through app/gone.
+import addresses from "./lib/moved.json"
 
 const dev = process.env.NODE_ENV !== "production"
 
@@ -13,6 +16,12 @@ const nextConfig: NextConfig = {
   // With the saved cache, a restarted `next dev` can reload the page forever
   // ("HMR hash mismatch" on 16.4.6). Start each run clean instead.
   experimental: { turbopackFileSystemCacheForDev: false },
+  async redirects() {
+    return addresses.moved.map(([source, destination]) => ({ source, destination, permanent: true }))
+  },
+  async rewrites() {
+    return { beforeFiles: addresses.gone.map((source) => ({ source, destination: "/gone" })), afterFiles: [], fallback: [] }
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders(dev).map(({ key, value }) => ({ key, value })) },

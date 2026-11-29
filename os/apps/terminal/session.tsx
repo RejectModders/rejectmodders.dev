@@ -336,8 +336,9 @@ export function Session(props: Props) {
             type="button"
             aria-label={keyNames[k]?.[1]}
             aria-pressed={k === "Ctrl" ? ctrl : undefined}
-            // Keeps the on screen keyboard open.
-            onPointerDown={(e) => e.preventDefault()}
+            // Keeps the on screen keyboard open. Cancelling pointerdown instead
+            // would also cancel the click in WebKit.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => tap(k)}
           >
             {keyNames[k]?.[0] ?? k}

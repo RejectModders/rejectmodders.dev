@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { cardImage } from "./cards"
 import { getRoute, type RouteEntry } from "./registry"
 import { SITE_NAME } from "./site"
 
@@ -8,10 +9,12 @@ export const docTitle = (r: RouteEntry) => (r.href === "/" ? r.title : `${r.titl
 export function pageMetadata(href: string): Metadata {
   const r = getRoute(href)
   const title = docTitle(r)
+  const image = cardImage(r.href)
   return {
     title: { absolute: title },
     description: r.description,
-    alternates: { canonical: r.href },
+    // One language, so English is also the default for everyone else.
+    alternates: { canonical: r.href, languages: { en: r.href, "x-default": r.href } },
     robots: r.index ? undefined : { index: false, follow: true },
     openGraph: {
       title,
@@ -19,8 +22,8 @@ export function pageMetadata(href: string): Metadata {
       url: r.href,
       type: "website",
       siteName: SITE_NAME,
-      images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: SITE_NAME }],
+      images: [image],
     },
-    twitter: { card: "summary_large_image", title, description: r.description, images: ["/og-image.jpg"] },
+    twitter: { card: "summary_large_image", title, description: r.description, images: [image] },
   }
 }

@@ -1,11 +1,12 @@
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Page } from "@playwright/test"
 import { randomBytes } from "node:crypto"
 import sharp from "sharp"
+import { check } from "./axe"
 import { expect, live, test, win } from "./helpers"
 
 // Runs against the server started by playwright.config.ts, which made a
 // fresh password, secret and gallery folder for this run.
-const ORIGIN = "http://localhost:3100"
+const ORIGIN = process.env.ADMIN_ORIGIN!
 const PASSWORD = process.env.TEST_ADMIN_PASSWORD!
 const SECRET_TEXT = "home of the owner"
 
@@ -30,6 +31,20 @@ async function signIn(request: APIRequestContext, ip = "198.51.100.200") {
 }
 
 type Index = { albums: { id: string; slug: string; name: string; photos: { id: string; name: string; caption: string }[] }[] }
+
+/** axe in both themes, at the desktop and the phone width. */
+async function checkBothThemes(page: Page, what: string) {
+  const view = page.viewportSize()!
+  for (const size of [view, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" })
+      await check(page, `${what}, ${colorScheme}, ${size.width} wide`)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what} scrolls sideways`).toBe(true)
+    }
+  }
+  await page.setViewportSize(view)
+}
 
 const edit = async (request: APIRequestContext, headers: Record<string, string>, data: object) => {
   const res = await request.post("/admin/gallery", { headers, data })
@@ -174,6 +189,7 @@ test("the hidden way in, the sign in form, and uploading several photos in the b
   await win(page, "/system").getByRole("link", { name: "Administrator" }).click()
   await expect(page).toHaveURL(/\/admin$/)
 
+  await checkBothThemes(page, "admin sign in")
   await page.getByLabel("Password").fill(PASSWORD)
   await page.getByRole("button", { name: "Sign in" }).click()
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
@@ -189,6 +205,9 @@ test("the hidden way in, the sign in form, and uploading several photos in the b
   await page.getByLabel("Caption, also read out as the alt text").first().fill("A long empty road")
   await page.getByRole("button", { name: "Save", exact: true }).first().click()
   await expect(page.getByRole("status")).toHaveText("Photo saved.")
+  await checkBothThemes(page, "admin with photos")
+  const sitemap = await (await page.request.get("/sitemap.xml")).text()
+  expect(sitemap).toMatch(/<loc>https:\/\/rejectmodders\.dev\/photos\/road-trip<\/loc>\s*<lastmod>\d{4}-/)
 
   await page.goto("/photos/road-trip")
   await live(page)
@@ -199,6 +218,7 @@ test("the hidden way in, the sign in form, and uploading several photos in the b
   await expect(viewer).toContainText("1 of 2")
   await page.keyboard.press("ArrowRight")
   await expect(viewer).toContainText("2 of 2")
+  await check(page, "photo viewer")
   await viewer.getByRole("button", { name: "Slideshow" }).click()
   await expect(viewer.getByRole("button", { name: "Slideshow" })).toHaveAttribute("aria-pressed", "true")
   await viewer.getByRole("button", { name: "Set as wallpaper" }).click()

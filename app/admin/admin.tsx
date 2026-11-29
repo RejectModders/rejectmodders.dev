@@ -195,7 +195,7 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
                 Delete album
               </button>
             </form>
-            <form className="admin-row" onSubmit={upload}>
+            <form className="admin-row admin-upload" onSubmit={upload}>
               <label htmlFor="files">Add photos (JPEG, PNG, WebP or AVIF, up to 20 MB each)</label>
               <input id="files" name="files" type="file" accept={IMAGE_TYPES} multiple required />
               <button type="submit" className="btn btn-primary" disabled={busy}>Upload</button>

@@ -2,8 +2,10 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Header } from "@/components/content"
+import { JsonLd } from "@/components/json-ld"
 import { findPublicAlbum } from "@/lib/gallery/public"
 import { photoUrl } from "@/lib/gallery/urls"
+import { breadcrumbs } from "@/lib/jsonld"
 import { SITE_NAME } from "@/lib/site"
 import { PhotoAlbum } from "@/os/apps/photos"
 import { Window } from "@/os/wm/window"
@@ -22,9 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: title },
     description: describe(album.name, album.photos.length),
-    alternates: { canonical: href },
+    alternates: { canonical: href, languages: { en: href, "x-default": href } },
     openGraph: { title, description: describe(album.name, album.photos.length), url: href, type: "website", siteName: SITE_NAME, images: [image] },
-    twitter: { card: "summary_large_image", title, images: [image.url] },
+    twitter: { card: "summary_large_image", title, description: describe(album.name, album.photos.length), images: [image] },
   }
 }
 
@@ -46,6 +48,7 @@ export default async function AlbumPage({ params }: Props) {
           photos={album.photos.map((p) => ({ id: p.id, name: p.name, caption: p.caption, width: p.width, height: p.height }))}
         />
       </article>
+      <JsonLd nodes={[breadcrumbs([["Photos", "/photos"], [album.name, href]])]} />
     </Window>
   )
 }

@@ -3,8 +3,9 @@ import { expect, live, test, win } from "./helpers"
 
 test("search engines get the full name and only public facts", async ({ request }) => {
   const html = await (await request.get("/")).text()
-  const data = JSON.parse(/<script type="application\/ld\+json">(.+?)<\/script>/.exec(html)![1])
-  expect(data).toMatchObject({ "@type": "Person", name: "Liam Henry", alternateName: "RejectModders" })
+  const graph: Record<string, unknown>[] = JSON.parse(/<script type="application\/ld\+json">(.+?)<\/script>/.exec(html)![1])["@graph"]
+  const data = graph.find((node) => node["@type"] === "Person")!
+  expect(data).toMatchObject({ name: "Liam Henry", alternateName: "RejectModders" })
   expect(data.sameAs).toContain("https://www.youtube.com/@RejectModders")
   expect(data).not.toHaveProperty("telephone")
   for (const path of ["/", "/about", "/contact", "/resume", "/hire", "/timeline"]) {
@@ -13,7 +14,7 @@ test("search engines get the full name and only public facts", async ({ request 
   }
 })
 
-test("the resume is a document with the real history", async ({ page, errors }) => {
+test("the resume is a document with the real history", async ({ page, errors, browserName }) => {
   void errors
   await page.goto("/resume")
   await live(page)
@@ -30,6 +31,8 @@ test("the resume is a document with the real history", async ({ page, errors }) 
   await expect(page.locator(".status")).toBeHidden()
   const colours = await doc.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])
   expect(colours).toEqual(["rgb(0, 0, 0)", "rgb(255, 255, 255)"])
+  // Only Chromium can count printed sheets.
+  if (browserName !== "chromium") return
   const pdf = await page.pdf({ format: "Letter", margin: { top: "0.5in", bottom: "0.5in", left: "0.6in", right: "0.6in" } })
   expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, "printed sheets").toBe(2)
 })

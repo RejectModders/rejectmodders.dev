@@ -1,53 +1,63 @@
 # rejectmodders.dev
 
-My personal site: RejectOS, a small operating system that runs in the browser. Every app is a real page with its own address, rendered on the server and opened as a window.
+The personal site of Liam Henry (RejectModders), built as **RejectOS**: a small operating system that runs in the browser. Every app is a real page with its own address, rendered on the server and opened as a window.
 
-## Run it
+![The RejectOS desktop with the Home, Projects and Terminal windows open](public/screenshot.png)
+
+- A desktop with windows, a taskbar, a start menu, drag selection and right click menus, and a home screen on phones.
+- Projects, ventures, resume, timeline and friends as server rendered pages that read without JavaScript.
+- A terminal with its own file system, games, everyday apps (notes, paint, calculator, clock) and a few hidden things.
+- A Photos app with an owner only admin area for uploading albums.
+- Light and dark themes, keyboard and touch support, reduced motion, and no analytics.
+
+## Set up
+
+You need Node 22.12 or newer.
 
 ```bash
+git clone https://github.com/RejectModders/rejectmodders.dev.git
+cd rejectmodders.dev
 npm ci
-npm run dev        # http://localhost:3001
-npm run build
+```
+
+Nothing else is required. The optional settings are listed in [.env.example](.env.example) and explained in [docs/deployment.md](docs/deployment.md).
+
+## Run
+
+```bash
+npm run dev      # development server on http://localhost:3001
+npm run build    # production build
+npm start        # serve the build on http://localhost:3001
+```
+
+## Test
+
+```bash
 npm run lint
 npm run typecheck
-npm run test:e2e   # builds, then runs the Playwright suites headless
+npx playwright install chromium firefox webkit   # once
+npm run test:e2e                                 # builds, then runs every suite headless
 ```
 
-Node 22 or newer.
+`npm run test:e2e` runs the unit tests, the desktop and phone suites in Chromium, Firefox and WebKit, key flows at phone, tablet and desktop widths in all three, and axe on every app in both themes. The specs start their own server on port 3100; set `E2E_PORT` if something else is using it. To run one part of the suite after `npm run build`:
 
-## Where things live
-
-| Path | What |
-|---|---|
-| `content/` | Every fact on the site: profile, projects, ventures, skills, timeline, resume, games, friends |
-| `lib/registry.ts` | Routes, titles, descriptions, the launcher index and the file system, derived from `content/` |
-| `app/(os)/` | One folder per app; each page renders its content inside a window |
-| `os/` | The shell: window manager, taskbar, start menu, tray, power screens, desktop selection and the stores apps share |
-| `os/term/` | The terminal's shell: file system, parser and commands, with no browser code, so it is tested directly |
-| `os/apps/` | The interactive parts of apps and games, each loaded the first time its window opens (`lazy.tsx`) |
-| `os/games/` | Game rules with no browser code, so they are tested directly |
-| `tests/` | Playwright: `unit/` for content, shell, game and app rules, `e2e/` for the desktop and phone shells |
-
-## Adding yourself to the friends list
-
-If we actually know each other, open a pull request that adds you to `content/friends.json`:
-
-```json
-{
-  "name": "Your Name",
-  "isGF": false,
-  "github": "https://github.com/your-username",
-  "twitter": null,
-  "website": "https://your.site",
-  "youtube": null,
-  "avatar": null
-}
+```bash
+npx playwright test --project=desktop seo
 ```
 
-Only public links go here; email addresses and Discord ids are not published. With `avatar` left as `null` your GitHub picture is used. For your own image, add it to `public/friends/` and set `"avatar": "/friends/yourname.png"`.
+Two more checks run against a running site:
 
-Run `npm run dev`, open http://localhost:3001/friends to check your card, then open the pull request against `main`.
+```bash
+node scripts/seo-check.mjs http://localhost:3001
 
-## Security
+bash scripts/install-lighthouse.sh /tmp/lighthouse
+LIGHTHOUSE_CLI=/tmp/lighthouse/node_modules/lighthouse/cli/index.js node scripts/lighthouse.mjs http://localhost:3001
+```
 
-Found a problem? See [security.txt](https://rejectmodders.dev/.well-known/security.txt) or email liam@rejectmodders.dev.
+## More
+
+- [How it is put together](docs/architecture.md)
+- [Deploying and rolling back](docs/deployment.md)
+- [Photos and the admin area](docs/admin.md)
+- [Contributing, including adding yourself to the friends list](CONTRIBUTING.md)
+- [Reporting a security problem](SECURITY.md)

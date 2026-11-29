@@ -49,6 +49,8 @@ test("the calculator takes the keyboard and keeps a history", async ({ page, err
 
 test("notes are the same files the terminal sees, and deleting goes to the trash", async ({ page, errors }) => {
   void errors
+  // The moving wallpaper slows headless WebKit enough to stall a long test.
+  await page.emulateMedia({ reducedMotion: "reduce" })
   const notes = await open(page, "/notes")
   await notes.getByRole("button", { name: "New note" }).click()
   await notes.getByRole("textbox", { name: "Text of untitled.txt" }).fill("milk and eggs")

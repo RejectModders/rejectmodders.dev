@@ -10,6 +10,14 @@ async function open(page: Page, slug: string) {
   return frame
 }
 
+/** Opens a game with the page's clock in the test's hands, so a busy machine cannot move it on. */
+async function openStopped(page: Page, slug: string) {
+  await page.clock.install()
+  const frame = await open(page, slug)
+  await page.clock.pauseAt(Date.now() + 60_000)
+  return frame
+}
+
 const stat = (page: Page, name: string) => page.locator(`.g-stats div:has(dt:text-is("${name}")) dd`)
 
 test("a game's code is fetched only when it is opened", async ({ page, errors }) => {
@@ -64,7 +72,7 @@ test("minesweeper by keyboard and mouse", async ({ page, errors }) => {
 
 test("snake starts, pauses and ends at the wall", async ({ page, errors }) => {
   void errors
-  const frame = await open(page, "snake")
+  const frame = await openStopped(page, "snake")
   const court = frame.locator(".g-court")
   await expect(court).toBeFocused()
   await page.keyboard.press("ArrowUp")
@@ -72,6 +80,7 @@ test("snake starts, pauses and ends at the wall", async ({ page, errors }) => {
   await page.keyboard.press("Space")
   await expect(court).toHaveAttribute("data-state", "paused")
   await page.keyboard.press("Space")
+  await page.clock.runFor(10_000)
   await expect(court).toHaveAttribute("data-state", "over")
   await expect(frame.getByRole("status")).toContainText("Crashed")
   await frame.getByRole("button", { name: "Play again" }).click()
@@ -127,18 +136,17 @@ test("memory match turns two cards by keyboard", async ({ page, errors }) => {
 
 test("simon says plays a pad and accepts it back", async ({ page, errors }) => {
   void errors
-  const frame = await open(page, "simon-says")
-  // A pad is lit only briefly, so note it in the page as it happens.
-  const watched = await frame.locator(".g-grid.simon").evaluateHandle((grid) => {
-    const pads: number[] = []
-    new MutationObserver((changes) => changes.forEach((c) => (c.target as HTMLElement).dataset.lit && pads.push(Number((c.target as HTMLElement).dataset.pad)))).observe(grid, { subtree: true, attributeFilter: ["data-lit"] })
-    return pads
-  })
+  const frame = await openStopped(page, "simon-says")
   await frame.getByRole("button", { name: "Start", exact: true }).click()
-  await expect.poll(() => watched.evaluate((p) => p.length)).toBe(1)
-  const pad = await watched.evaluate((p) => p[0])
+  // The first pad lights after a moment and stays lit briefly.
+  await page.clock.runFor(700)
+  const lit = frame.locator(".g-grid.simon [data-lit]")
+  await expect(lit).toHaveCount(1)
+  const pad = Number(await lit.getAttribute("data-pad"))
+  await page.clock.runFor(1_000)
   await expect(frame.getByRole("group", { name: /^Pads/ })).toHaveAttribute("data-state", "repeat")
   await page.keyboard.press(String(pad + 1))
+  await page.clock.runFor(1_000)
   await expect(stat(page, "Round")).toHaveText("2")
 })
 

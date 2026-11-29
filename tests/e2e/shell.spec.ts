@@ -1,5 +1,4 @@
-import { test as base } from "@playwright/test"
-import { expect, focused, live, test, win } from "./helpers"
+import { base, expect, focused, live, test, win } from "./helpers"
 
 test.describe("window manager", () => {
   test("Ctrl+K opens the launcher and Enter opens the match", async ({ page, errors }) => {
@@ -99,7 +98,8 @@ base.describe("boot screen", () => {
     await expect(boot).toBeHidden()
     // A new tab is a new session.
     const again = await page.context().newPage()
-    await again.goto("/")
+    // The boot screen is short, so look as soon as the page arrives.
+    await again.goto("/", { waitUntil: "commit" })
     await expect(again.locator(".boot")).toBeVisible()
   })
 
@@ -148,6 +148,6 @@ base.describe("boot screen", () => {
   base("the content is underneath the whole time", async ({ page }) => {
     await page.goto("/")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Liam Henry/)
-    expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).opacity)).toBe("1")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1")
   })
 })

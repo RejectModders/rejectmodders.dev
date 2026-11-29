@@ -1,6 +1,8 @@
 // Pixel icons on a 24 by 24 grid. The first group is Pixelarticons by Gerrit
 // Halfmann (MIT, see /CREDITS.md); the rest are drawn on the same grid for
 // this site. Drawn as paths so they take currentColor in both themes.
+import { MARK_CUT } from "./mark"
+
 const paths = {
   // Pixelarticons
   bomb: "M12 6H14V10H16V12H18V18H16V20H14V22H6V20H4V18H2V12H4V10H6V6H10V4H12V6ZM12 16H14V14H12V16ZM10 14H12V12H10V14ZM22 13H20V11H22V13ZM22 10H20V6H22V10ZM20 6H18V4H20V6ZM18 4H12V2H18V4Z",
@@ -100,7 +102,7 @@ export function Mark({ size = 24, className }: { size?: number; className?: stri
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" className={className} shapeRendering="crispEdges">
       <path fill="currentColor" d="M0 0h16v16H0z" />
-      <path className="mark-cut" d="M3 3h2v10H3zm2 0h6v2H5zm6 2h2v2h-2zM5 7h6v2H5zm4 2h2v2H9zm2 2h2v2h-2zM13 1h2v2h-2z" />
+      <path className="mark-cut" d={MARK_CUT} />
     </svg>
   )
 }

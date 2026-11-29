@@ -1,4 +1,6 @@
 import type { ReactNode } from "react"
+import { JsonLd } from "@/components/json-ld"
+import { structuredData } from "@/lib/jsonld"
 import { getRoute, type RouteEntry } from "@/lib/registry"
 import { docTitle } from "@/lib/seo"
 import { Window } from "./wm/window"
@@ -15,5 +17,10 @@ export const winMeta = (r: RouteEntry) => ({
 
 /** A page's window. The route registry supplies its title, path and icon. */
 export function AppWindow({ href, children }: { href: string; children: ReactNode }) {
-  return <Window meta={winMeta(getRoute(href))}>{children}</Window>
+  return (
+    <Window meta={winMeta(getRoute(href))}>
+      {children}
+      <JsonLd nodes={structuredData(href)} />
+    </Window>
+  )
 }

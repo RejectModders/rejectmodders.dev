@@ -20,6 +20,9 @@ let context: AudioContext | null = null
 export function tone(frequency: number, seconds: number, delay = 0) {
   const { sound, volume } = getPrefs()
   if (sound === "off" || volume === "0") return
+  // Browsers keep audio shut until the visitor has clicked or typed, and
+  // opening the audio device early stalls the page for a moment for nothing.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return
   try {
     context ??= new AudioContext()
     void context.resume()

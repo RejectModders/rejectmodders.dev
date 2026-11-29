@@ -14,8 +14,13 @@
 .admin-status { min-height: 1.6em; margin: 10px 0; font-size: 14px; color: var(--text-2); }
 .admin-cols { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 24px; align-items: start; }
 .admin-cols > section { padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.admin-cols > section > p { margin-bottom: 12px; }
 .admin-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .admin-row .input { flex: 1; min-width: 160px; width: auto; }
+.admin-upload label { flex-basis: 100%; font-size: 14px; }
+.admin input[type="file"] { flex: 1; min-width: 0; max-width: 100%; padding: 8px; font: 500 13px var(--font-ui); color: var(--text-2); background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+.admin input[type="file"]::file-selector-button { min-height: 36px; margin-right: 12px; padding: 6px 14px; font: 600 13px var(--font-ui); color: var(--text); background: var(--surface-3); border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer; }
+.admin input[type="file"]:hover::file-selector-button { border-color: var(--accent); }
 .admin-list { list-style: none; display: grid; gap: 4px; }
 .admin-list li { display: flex; gap: 4px; align-items: center; padding: 4px; border: 1px solid transparent; border-radius: var(--radius); }
 .admin-list li[aria-current] { border-color: var(--accent); background: var(--accent-soft); }
@@ -25,6 +30,16 @@
 .admin-photos img { width: 140px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-3); }
 .admin-photos .admin-row { margin: 0; }
 @media (max-width: 760px) {
-  .admin-cols { grid-template-columns: 1fr; }
-  .admin-photos li { grid-template-columns: 1fr; }
+  .admin { padding: 16px 12px 40px; }
+  .admin-head h1 { flex-basis: 100%; }
+  .admin-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .admin-cols > section { padding: 12px; }
+  .admin-photos li { grid-template-columns: minmax(0, 1fr); }
+  .admin-photos img { width: 100%; }
+  /* Fingers need bigger targets, and 16px text stops iOS zooming into a field. */
+  .admin .btn, .admin-pick, .admin input[type="file"]::file-selector-button { min-height: 44px; }
+  .admin .input { min-height: 44px; font-size: 16px; }
+  .admin-card { margin-top: 24px; padding: 18px; }
+  .admin-row .input, .admin input[type="file"] { flex-basis: 100%; }
+  .admin-upload .btn { flex: 1; }
 }

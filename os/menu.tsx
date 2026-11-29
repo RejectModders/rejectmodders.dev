@@ -106,7 +106,17 @@ export function useContextMenu(label: string) {
     // A menu opened from the keyboard has no pointer, so it drops from the item.
     const box = target.getBoundingClientRect()
     const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom }
-    setState({ ...at, items })
+    const show = () => setState({ ...at, items })
+    // macOS, Linux and Firefox can ask for the menu while the button is still
+    // down. Letting go would then count as a click outside and close it at once.
+    if (!e.buttons) return show()
+    const released = () => {
+      window.removeEventListener("pointerup", released)
+      window.removeEventListener("pointercancel", released)
+      setTimeout(show)
+    }
+    window.addEventListener("pointerup", released)
+    window.addEventListener("pointercancel", released)
   }, [])
   const menu = state && <Menu label={label} items={state.items} at={state} onClose={close} returnFocus={from} />
   return [menu, open] as const

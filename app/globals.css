@@ -189,6 +189,8 @@ a:hover { text-decoration-thickness: 2px; }
 .wallpaper {
   position: absolute;
   inset: 0;
+  /* WebKit otherwise lets the drawing widen a narrow page. */
+  overflow: hidden;
   background-color: var(--bg);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.5px);
   background-size: 24px 24px;
@@ -692,6 +694,8 @@ dialog::backdrop { background: var(--backdrop); }
 }
 .chip-accent { color: var(--accent); border-color: currentColor; }
 .chip-dot::before { content: ""; width: 7px; height: 7px; background: var(--accent); border-radius: 1px; }
+/* A long chip wraps instead of widening a narrow screen. */
+.row > .chip { max-width: 100%; white-space: normal; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; list-style: none; }
@@ -810,9 +814,16 @@ dialog::backdrop { background: var(--backdrop); }
 .power.saver { padding: 0; }
 .saver-surface { position: relative; flex: 1; width: 100%; overflow: hidden; background: none; border: 0; color: inherit; cursor: none; }
 .saver-surface:focus-visible { outline-offset: -4px; }
-.saver-drift { position: absolute; inset: 0 180px 140px 0; animation: drift-x 23s linear infinite alternate; }
+.saver-drift { position: absolute; inset: 16px 196px 156px 16px; animation: drift-x 23s linear infinite alternate; }
 .saver-bounce { position: absolute; display: grid; justify-items: center; gap: 12px; color: #ff5347; --mark-cut: #000; animation: drift-y 17s linear infinite alternate; }
 .saver-clock { font: 700 32px var(--font-ui); color: #e9e1d5; }
+/* Without motion the mark rests in the middle instead of in a corner. */
+@media (prefers-reduced-motion: reduce) {
+  .saver-drift { inset: 0; display: grid; place-items: center; }
+  .saver-bounce { position: static; }
+}
+[data-motion="reduce"] .saver-drift { inset: 0; display: grid; place-items: center; }
+[data-motion="reduce"] .saver-bounce { position: static; }
 .saver-hint { position: absolute; left: 0; right: 0; bottom: 24px; font: 500 13px var(--font-ui); color: #a2968a; }
 @keyframes drift-x { from { translate: 0 0; } to { translate: 100% 0; } }
 @keyframes drift-y { from { top: 0; } to { top: 100%; } }
@@ -825,7 +836,7 @@ dialog::backdrop { background: var(--backdrop); }
 .panic { background: #14213d; color: #f4f1ea; color-scheme: dark; }
 .power.panic[open] { justify-content: center; }
 .panic-joke { max-width: 52ch; padding: 12px 16px; background: #ffd27a; color: #14110f; border-radius: var(--radius); font: 600 15px/1.5 var(--font-ui); }
-.panic pre { max-width: 100%; overflow: auto; font: 400 13px/1.7 var(--font-ui); }
+.panic pre { max-width: 100%; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.7 var(--font-ui); }
 
 /* ---------- App windows: the body belongs to the app, edge to edge ---------- */
 
@@ -1050,6 +1061,11 @@ dialog::backdrop { background: var(--backdrop); }
   .dock-item { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; justify-content: center; color: var(--text); text-decoration: none; font: 500 11px var(--font-ui); border-radius: var(--radius); }
   .dock-item svg { color: var(--accent); }
   html:has(.win[data-focused]:not([data-app="home"])) { overflow: hidden; }
+  /* On a phone the wallpaper is mostly hidden, and its endless animation costs
+     enough to delay the page, so it stands still. */
+  .pulses { display: none; }
+  /* A full screen app covers the dock, so keyboards and screen readers skip it too. */
+  html:has(.win[data-focused]:not([data-app="home"])) .dock { visibility: hidden; }
 }
 
 /* ---------- Motion and contrast preferences ---------- */

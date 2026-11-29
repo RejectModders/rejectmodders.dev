@@ -96,7 +96,7 @@ export default function MathSprint() {
           }}
         >
           <p className="g-question" aria-live="polite">{running ? `${asked.text} =` : "Ready"}</p>
-          <p className="g-answer" aria-label="Your answer">{typed || " "}</p>
+          <p className="g-answer"><span className="sr-only">Your answer: </span>{typed || " "}</p>
           <div className="g-keypad">
             {KEYS.map((k) => (
               <button key={k} type="button" className="btn" disabled={!running} onClick={() => key(k)}>

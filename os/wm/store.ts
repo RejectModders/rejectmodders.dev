@@ -370,8 +370,8 @@ export function eraseEverything() {
     // Blocked storage holds nothing to remove.
   }
   // A full reload on purpose, so nothing held in memory writes the old state back.
-  history.replaceState(null, "", "/")
-  location.reload()
+  // One navigation, so the router starts no request that it then abandons.
+  location.replace("/")
 }
 
 export function saveLayout() {

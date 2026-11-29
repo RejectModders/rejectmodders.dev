@@ -1,6 +1,6 @@
-import { test as base, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { games } from "../../content/games"
-import { expect, live, openIcon, test, win } from "./helpers"
+import { base, expect, live, openIcon, test, win } from "./helpers"
 
 const taskbar = (page: Page) => page.getByRole("navigation", { name: "Open windows" })
 
@@ -173,4 +173,36 @@ test("the cheat code unlocks a wallpaper and the panic is plainly a joke", async
   await expect(panic).toContainText("This is a joke")
   await page.keyboard.press("Escape")
   await expect(panic).toHaveCount(0)
+})
+
+test("the screensaver starts after the chosen quiet spell, and input puts it off", async ({ page, errors }) => {
+  void errors
+  await page.addInitScript(() => localStorage.setItem("rejectos:v1:saver", "1"))
+  await page.clock.install()
+  await page.goto("/about")
+  await live(page)
+  const saver = page.getByRole("button", { name: "Wake RejectOS" })
+  await page.clock.runFor(40_000)
+  await page.keyboard.press("Shift")
+  await page.clock.runFor(40_000)
+  await expect(saver).toHaveCount(0)
+  await page.clock.runFor(25_000)
+  await expect(saver).toBeVisible()
+})
+
+test("with the screensaver off nothing sleeps, and restart without the boot log goes straight home", async ({ page, errors }) => {
+  void errors
+  await page.addInitScript(() => {
+    localStorage.setItem("rejectos:v1:saver", "off")
+    localStorage.setItem("rejectos:v1:bootlog", "off")
+  })
+  await page.clock.install()
+  await page.goto("/about")
+  await live(page)
+  await page.clock.runFor(31 * 60_000)
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  await page.getByRole("button", { name: "Power", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Restart", exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
 })

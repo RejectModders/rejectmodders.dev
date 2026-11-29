@@ -38,7 +38,10 @@ function Flyout({ label, anchor, onClose, children }: Props) {
     if (!el) return
     const onToggle = (e: Event) => {
       if ((e as ToggleEvent).newState !== "closed") return
-      if (el.contains(document.activeElement) || document.activeElement === document.body) anchor.focus()
+      // Safari does not focus a clicked button: it leaves focus on whatever
+      // holds the panel, which counts as nowhere too.
+      const now = document.activeElement
+      if (!now || el.contains(now) || now.contains(el)) anchor.focus()
       onClose()
     }
     el.addEventListener("toggle", onToggle)
