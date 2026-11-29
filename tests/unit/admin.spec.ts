@@ -61,7 +61,7 @@ test.describe("sign in", () => {
       { ...env, ADMIN_SESSION_SECRET: "change me please change me please change me" },
       { ...env, GALLERY_DIR: "" },
       { ...env, GALLERY_DIR: "gallery" },
-      { ...env, GALLERY_DIR: join(app, "gallery") },
+      { ...env, GALLERY_DIR: join(app, "public", "gallery") },
       { ...env, GALLERY_DIR: app },
       { ...env, GALLERY_DIR: resolve(app, "..") },
       { ...env, ADMIN_CLIENT_IP_HEADER: "X-Forwarded-For" },
@@ -359,10 +359,15 @@ test.describe("path handling", () => {
     }
   })
 
-  test("the gallery folder must be absolute and outside the app folder", () => {
+  test("the gallery folder is absolute and may sit in the app, away from what is served or thrown away", () => {
     const outside = temp()
     expect(galleryDir({ GALLERY_DIR: outside }, app)).toBe(resolve(outside))
-    for (const dir of ["", "photos", "./photos", join(app, "public"), join(app, ".next"), app, resolve(app, ".."), join(app, "..", basename(app), "data")]) {
+    for (const dir of [join(app, "gallery"), join(app, "data", "photos")]) {
+      expect(galleryDir({ GALLERY_DIR: dir }, app), dir).toBe(resolve(dir))
+    }
+    const refused = ["", "photos", "./photos", app, resolve(app, ".."), join(app, "..", basename(app))]
+    for (const folder of ["public", "Public", ".next", "node_modules", ".git"]) refused.push(join(app, folder), join(app, folder, "gallery"))
+    for (const dir of refused) {
       expect(galleryDir({ GALLERY_DIR: dir }, app), dir).toBeNull()
     }
   })

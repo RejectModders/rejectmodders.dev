@@ -1,7 +1,7 @@
-// The whole gallery folder as one .tar.gz, streamed to the owner's browser.
+// The gallery as one .tar.gz, streamed to the owner's browser.
 // A plain form post (so the browser saves it straight to disk), with the CSRF
-// token in the form. Only regular files below GALLERY_DIR go in: links are
-// never followed, and half written temporary files are left out.
+// token in the form. Only the files the site writes go in, so a folder shared
+// with anything else never puts it in a download. Links are never followed.
 import type { Dirent } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -11,6 +11,7 @@ import { allow, decode, failure, notFound, readBody, securityLog } from "@/lib/a
 import { prepare } from "@/lib/gallery/store"
 
 const ROOT = "gallery/"
+const OWN = /^((index|settings|posts)\.json|photos\/([a-f0-9]{32}(-t)?\.webp)?)$/
 
 /** One ustar header block. Names are ASCII and short, since this code made every file in the folder. */
 function tarHeader(name: string, size: number, mtime: number, dir = false): Buffer {
@@ -46,7 +47,7 @@ async function* archive(dir: string): AsyncGenerator<Buffer> {
   yield tarHeader(ROOT, 0, now, true)
   for await (const [path, full, item] of walk(dir, "", 0)) {
     const name = `${ROOT}${path}${item.isDirectory() ? "/" : ""}`
-    if (!/^[\x21-\x7e]+$/.test(name) || name.length > 99) continue
+    if (!OWN.test(name.slice(ROOT.length))) continue
     if (item.isDirectory()) {
       yield tarHeader(name, 0, now, true)
       continue
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
   const ok = allow(req, new URLSearchParams(decode(body ?? new Uint8Array())).get("csrf"))
   if (ok instanceof Response) return ok
   try {
-    // Also refuses a folder that resolves, through links, into the app folder.
+    // Also refuses a folder that cannot hold the gallery once links are resolved.
     await prepare(ok.config.dir)
   } catch (err) {
     return failure(err)

@@ -443,6 +443,9 @@ test("backup: one tar.gz of the gallery folder that tar can read, nothing from o
   await request.post("/admin/upload", { headers, multipart: { album: album.id, files: { name: "kept.jpg", mimeType: "image/jpeg", buffer: await photo("#336699") } } })
   await post(request, "/admin/settings", headers, { op: "playlist", url: playlist.href, name: playlist.name })
   writeFileSync(join(dir, ".half-written.tmp"), "x")
+  // Anything the site did not write stays out of the download.
+  writeFileSync(join(dir, ".env"), "SECRET=x")
+  writeFileSync(join(dir, "photos", "notes.txt"), "x")
   let linked = false
   try {
     symlinkSync(resolve("package.json"), join(dir, "outside.json"), "file")
@@ -466,9 +469,9 @@ test("backup: one tar.gz of the gallery folder that tar can read, nothing from o
   expect(names).toContain("gallery/settings.json")
   expect(names.some((n) => /^gallery\/photos\/[a-f0-9]{32}\.webp$/.test(n))).toBe(true)
   expect(names.every((n) => n.startsWith("gallery/") && !n.includes(".."))).toBe(true)
-  expect(names.some((n) => n.endsWith(".tmp"))).toBe(false)
+  expect(names.some((n) => n.endsWith(".tmp") || n.endsWith(".env") || n.endsWith("notes.txt"))).toBe(false)
   if (linked) expect(names).not.toContain("gallery/outside.json")
-  rmSync(join(dir, ".half-written.tmp"))
+  for (const stray of [".half-written.tmp", ".env", "photos/notes.txt"]) rmSync(join(dir, stray))
   await edit(request, headers, { op: "delete-album", album: album.id })
   if (linked) rmSync(join(dir, "outside.json"))
 })
