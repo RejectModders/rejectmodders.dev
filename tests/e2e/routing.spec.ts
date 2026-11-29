@@ -129,6 +129,6 @@ test.describe("a URL is a window", () => {
   })
 
   test("removed pages answer 410", async ({ request }) => {
-    for (const path of ["/admin", "/spotify", "/500-test"]) expect((await request.get(path)).status()).toBe(410)
+    for (const path of ["/spotify", "/500-test"]) expect((await request.get(path)).status()).toBe(410)
   })
 })

@@ -53,6 +53,7 @@ const paths = {
   calculator: "M4 2h16v2H4zm0 18h16v2H4zM4 4h2v16H4zm14 0h2v16h-2zM8 6h8v4H8zM8 12h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zM8 16h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2z",
   note: "M4 2h12v2H4zM2 4h2v16H2zm2 16h14v2H4zm14-8h2v8h-2zM6 7h6v2H6zm0 4h4v2H6zm0 4h8v2H6zm12-13h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm0-4h2v2h-2zm2-2h2v2h-2z",
   brush: "M18 2h4v4h-2v2h-2v2h-2v2h-2v2h-2v-2h-2v-2h2V8h2V6h2V4h2zM6 14h4v2h2v4h-2v2H2v-2h2v-4h2z",
+  camera: "M2 7h2v12H2zm18 0h2v12h-2zM4 5h4v2H4zm12 0h4v2h-4zM8 3h8v2H8zM4 19h16v2H4zm6-9h4v2h-4zm-2 2h2v4H8zm6 0h2v4h-2zm-4 4h4v2h-4zm7-7h2v2h-2z",
   image: "M3 3h18v2H3zm0 16h18v2H3zM3 5h2v14H3zm16 0h2v14h-2zM7 7h3v3H7zm-2 10h2v-2h2v-2h2v2h2v-2h2v-2h2v2h2v2h-2v-2h-2v2h-2v2h-2v-2H9v2H7v2H5z",
   pulse: "M2 11h5v2H2zm5-4h2v4H7zm2-4h2v4H9zm2 4h2v10h-2zm2 10h2v4h-2zm2-8h2v8h-2zm2 2h5v2h-5z",
   trash: "M9 2h6v2h6v2H3V4h6zM5 8h2v12H5zm12 0h2v12h-2zM7 20h10v2H7zM9 9h2v9H9zm4 0h2v9h-2z",

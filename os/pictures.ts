@@ -1,4 +1,5 @@
 // Pictures the visitor draws in Paint, kept as PNG data in this browser.
+import { isPhotoUrl } from "@/lib/gallery/urls"
 import { list, saved } from "./saved"
 import { STORAGE } from "./storage"
 
@@ -16,8 +17,11 @@ export const isPng = (data: unknown): data is string => typeof data === "string"
 
 export const pictures = saved(STORAGE.pictures, (raw) => list<Picture>(raw, (p) => typeof p.id === "string" && typeof p.name === "string" && isPng(p.data)))
 
-/** The picture used as the desktop wallpaper: a copy, so deleting it is safe. */
-export const wallpaperImage = saved(STORAGE.wallpaperImage, (raw) => (isPng(raw) ? raw : ""))
+/**
+ * The desktop wallpaper picture: a copy of a drawing, so deleting it is safe,
+ * or the address of a photo from the Photos app.
+ */
+export const wallpaperImage = saved(STORAGE.wallpaperImage, (raw) => (isPng(raw) || isPhotoUrl(raw) ? raw : ""))
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 

@@ -1,0 +1,140 @@
+# Photos and the admin area
+
+The Photos app (`/photos`) shows albums from a folder on the server. The admin
+area (`/admin`) is where the owner signs in to create albums and upload
+photos. It is off, and answers 404, until the server has a valid
+configuration.
+
+## 1. Make the password hash and session secret
+
+On any machine with the repository:
+
+```sh
+npm run admin:hash
+```
+
+It asks for the password twice without showing it (at least 12 characters; a
+long passphrase is best) and prints two lines:
+
+```
+ADMIN_PASSWORD_HASH=scrypt:32768:8:1:...
+ADMIN_SESSION_SECRET=...
+```
+
+For a second factor, run `npm run admin:hash -- --totp` instead. It also
+prints `ADMIN_TOTP_SECRET=...` and an `otpauth://` address to add to an
+authenticator app. The sign in form then asks for the six digit code too.
+
+Never commit these values or put them in a file inside the app folder.
+
+## 2. Set the environment
+
+Set these where the service gets its environment (a systemd unit's
+`EnvironmentFile` outside the app folder, the hosting panel, or similar):
+
+| Variable | Value |
+| --- | --- |
+| `GALLERY_DIR` | Absolute path outside the app folder, for example `/srv/rejectmodders/gallery`. Created on first upload. |
+| `ADMIN_PASSWORD_HASH` | From step 1. |
+| `ADMIN_SESSION_SECRET` | From step 1. |
+| `ADMIN_TOTP_SECRET` | Optional, from `--totp`. |
+| `ADMIN_ORIGIN` | Optional. Defaults to `https://rejectmodders.dev`. Changes from any other origin are refused. |
+| `ADMIN_CLIENT_IP_HEADER` | Optional. Defaults to `cf-connecting-ip`. See section 4. |
+
+Restart the service. If a value is missing or weak the admin area stays off
+and the log says which variable is wrong (never its value). Without
+`GALLERY_DIR` the Photos app shows its empty state.
+
+The folder must be writable by the service user only:
+
+```sh
+sudo mkdir -p /srv/rejectmodders/gallery
+sudo chown www-data: /srv/rejectmodders/gallery
+sudo chmod 700 /srv/rejectmodders/gallery
+```
+
+The app refuses a `GALLERY_DIR` inside the app folder or above it, so a
+deploy never wipes the photos and the photos never mix with app files.
+
+## 3. Signing in
+
+The way in is hidden for fun: tap the version number seven times in Settings,
+About or About this computer, then choose Administrator, or type `sudo` in the
+Terminal. You can also open `/admin` directly. The password is what protects
+it.
+
+A session lasts one hour. Sign out ends it. Restarting the service, or
+changing `ADMIN_SESSION_SECRET`, signs out every session.
+
+## 4. Behind Cloudflare and a reverse proxy
+
+Sign in is limited per visitor address: five free tries, then a wait that
+doubles after every failure (up to 15 minutes), and at most 100 failures an
+hour from everyone together. The address comes from one header only,
+`ADMIN_CLIENT_IP_HEADER`, which must be a header that your own edge
+overwrites:
+
+- **Cloudflare in front (default `cf-connecting-ip`).** Cloudflare replaces
+  this header on every request, so visitors cannot forge it. That only holds
+  if the server cannot be reached around Cloudflare: use a Cloudflare Tunnel
+  with the app listening on `127.0.0.1`, or let the firewall accept ports 80
+  and 443 only from Cloudflare's address ranges. Otherwise someone could send
+  their own `CF-Connecting-IP` and pose as another address, including yours.
+- **Your own proxy without Cloudflare.** Set `ADMIN_CLIENT_IP_HEADER=x-real-ip`
+  and have the proxy overwrite it, for example in nginx
+  `proxy_set_header X-Real-IP $remote_addr;`.
+- `X-Forwarded-For` is refused: its first entries are whatever the client
+  sent.
+
+A request without a valid single address in the header shares one "unknown"
+limit, so leaving it out never buys extra tries. The global ceiling means a
+large attack can pause sign in for everyone for up to an hour; restarting the
+service clears it, and Cloudflare Access (below) stops it reaching the form.
+
+## 5. Request body limits
+
+The admin sends one photo per request, up to 20 MB each, and the server
+refuses any upload request over 64 MB. Make sure nothing in front cuts
+earlier:
+
+- nginx: `client_max_body_size 25m;` in the `location /admin/` block (the
+  default is 1 MB).
+- Caddy: no limit by default; if you set `request_body { max_size }`, use at
+  least 25MB.
+- Cloudflare: 100 MB per request on Free and Pro, so 20 MB photos pass. A
+  Tunnel has the same limit.
+
+## 6. Cloudflare Access (optional extra layer)
+
+For a second lock in front of the password, add a Cloudflare Zero Trust
+Access application for `rejectmodders.dev/admin` and
+`rejectmodders.dev/admin/*` with a policy that allows only your email. Leave
+`/media/*` and `/photos/*` public. Visitors then never reach the sign in form.
+
+## 7. Backups
+
+Everything lives in `GALLERY_DIR`: `index.json` (albums, names, captions,
+order) and `photos/` (the images, already stripped of location and camera
+data). Back up the whole folder, for example nightly:
+
+```sh
+tar -czf /backups/gallery-$(date +%F).tar.gz -C /srv/rejectmodders gallery
+```
+
+To restore, stop the service, put the folder back, and start it again.
+`index.json` is replaced in one step on every change, so a copy taken while
+the site runs is consistent; a photo uploaded during the copy may be missing
+from it.
+
+## 8. Good to know
+
+- Uploads accept JPEG, PNG, WebP and AVIF. Every photo is decoded and saved
+  again as WebP, which removes EXIF, GPS location and other metadata. iPhone
+  HEIC photos need converting to JPEG first.
+- The caption is the photo's alt text: describe what is in it.
+- Renaming an album keeps its address, so shared links keep working.
+- Photo files have random names and are cached for a year by browsers and a
+  day by Cloudflare. To make a deleted photo disappear from Cloudflare at
+  once, purge its `/media/...` address in the Cloudflare dashboard.
+- Security events (sign in, failures, limits, refused requests) are logged as
+  one JSON line each, without passwords, hashes, cookies or secrets.

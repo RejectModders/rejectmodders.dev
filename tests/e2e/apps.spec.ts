@@ -159,7 +159,7 @@ test("the task manager shows the real windows and ends one", async ({ page, erro
   await expect(tasks.getByRole("row", { name: /About/ })).toHaveCount(0)
 })
 
-test("about this computer says what is true and answers seven taps", async ({ page, errors }) => {
+test("about this computer says what is true and seven taps unlock Administrator", async ({ page, errors }) => {
   void errors
   await page.goto("/system")
   await live(page)
@@ -167,7 +167,8 @@ test("about this computer says what is true and answers seven taps", async ({ pa
   await expect(about.getByText("1440 by 900 window")).toBeVisible()
   const version = about.getByRole("button", { name: /^\d+\.\d+\.\d+$/ })
   for (let i = 0; i < 7; i++) await version.click()
-  await expect(page.locator(".toast")).toContainText("There is no developer mode")
+  await expect(page.locator(".toast")).toContainText("Administrator unlocked")
+  await expect(about.getByRole("link", { name: "Administrator" })).toHaveAttribute("href", "/admin")
 })
 
 test("Files has places and a right click menu on its rows", async ({ page, errors }) => {

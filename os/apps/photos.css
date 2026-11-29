@@ -1,0 +1,21 @@
+/* Photos: album list, album grid and the full screen viewer. */
+.photos .albums,
+.photo-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-top: 16px; }
+.photos .albums a,
+.photo-grid a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); color: inherit; font: 500 13px var(--font-ui); overflow-wrap: anywhere; }
+.photos .albums a:hover,
+.photo-grid a:hover { border-color: var(--accent); text-decoration: none; }
+.photos .albums img,
+.photo-grid img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-3); }
+.album-name { font-weight: 600; font-size: 14px; }
+
+.photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0b0908; color: #f3ece4; }
+.photo-viewer[open] { display: flex; flex-direction: column; }
+.photo-viewer::backdrop { background: #0b0908; }
+.photo-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+.photo-bar .btn { min-height: 36px; }
+.photo-count { margin-right: auto; font: 500 13px var(--font-ui); }
+.photo-viewer figure { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 4px 12px 8px; }
+.photo-viewer figure img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; }
+.photo-viewer figcaption { display: flex; flex-direction: column; gap: 2px; max-width: 70ch; text-align: center; font: 400 14px/1.5 var(--font-ui); }
+.photo-status { min-height: 1.5em; padding: 0 12px max(8px, env(safe-area-inset-bottom)); text-align: center; font: 500 13px var(--font-ui); }

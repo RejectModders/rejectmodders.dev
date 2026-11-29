@@ -296,13 +296,18 @@ export const systemCommands: Record<string, Command> = {
     },
   },
   reboot: { group: "RejectOS", summary: "restart RejectOS", usage: "reboot", run: (io) => io.host.reboot() },
-  // The administrator sign in plugs in here when the site has one.
+  // On its own, sudo asks for the owner's password on the real sign in page.
   sudo: {
     group: "Fun",
     summary: "run a command as someone more important",
-    usage: "sudo command",
+    usage: "sudo [command]",
     run(io) {
       if (io.args.join(" ") === "make me a sandwich") return io.out("Okay. One sandwich, coming up.")
+      if (io.args.length === 0 || io.args.join(" ") === "-i") {
+        io.out("[sudo] password required. Opening the sign in for the owner.")
+        io.host.open("/admin")
+        return
+      }
       io.out(span(`${USER} is not in the sudoers file. This incident will be forgotten immediately.`, "warn"))
       return 1
     },

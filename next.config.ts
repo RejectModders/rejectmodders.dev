@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders(dev).map(({ key, value }) => ({ key, value })) },
+      // The admin area stays out of search results even if a link leaks.
+      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/api/(.*)",
         headers: [

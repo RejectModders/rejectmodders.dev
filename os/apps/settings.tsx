@@ -19,7 +19,7 @@ import { save, STORAGE } from "../storage"
 import { Tabs } from "../tabs"
 import { trash } from "../trash"
 import { clearLayout, eraseEverything, wm } from "../wm/store"
-import { ComputerFacts, VersionTap } from "./about-computer"
+import { ComputerFacts, VersionUnlock } from "./about-computer"
 import { useAppFocus } from "./app-focus"
 
 /** One preference as a row of radio buttons. */
@@ -244,7 +244,7 @@ function About({ version }: { version: string }) {
     <>
       <dl className="facts">
         <div><dt>System</dt><dd>RejectOS</dd></div>
-        <div><dt>Version</dt><dd><VersionTap version={version} /></dd></div>
+        <div><dt>Version</dt><dd><VersionUnlock version={version} /></dd></div>
       </dl>
       <ComputerFacts />
       <div className="row" style={{ marginTop: 16 }}>

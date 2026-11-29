@@ -3,7 +3,7 @@ import { profile } from "@/content/profile"
 import { pageMetadata } from "@/lib/seo"
 import { OS_NAME, OS_VERSION } from "@/lib/site"
 import { AppWindow } from "@/os/app-window"
-import { ComputerFacts, VersionTap } from "@/os/apps/about-computer"
+import { ComputerFacts, VersionUnlock } from "@/os/apps/about-computer"
 import { Mark } from "@/os/icons"
 
 export const metadata = pageMetadata("/system")
@@ -20,7 +20,7 @@ export default function System() {
         </div>
         <dl className="facts">
           <div><dt>Name</dt><dd>{OS_NAME}</dd></div>
-          <div><dt>Version</dt><dd><VersionTap version={OS_VERSION} /></dd></div>
+          <div><dt>Version</dt><dd><VersionUnlock version={OS_VERSION} /></dd></div>
           {commit && <div><dt>Build</dt><dd className="code">{commit}</dd></div>}
           <div><dt>Made by</dt><dd>{profile.name} ({profile.alternateName})</dd></div>
         </dl>

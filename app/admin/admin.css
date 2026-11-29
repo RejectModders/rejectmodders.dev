@@ -1,0 +1,30 @@
+/* The owner's admin page: plain and readable, in the site's colours. */
+.admin { min-height: 100dvh; padding: 24px 16px 48px; font-family: var(--font-ui); }
+.admin h1 { font: 700 24px/1.3 var(--font-ui); }
+.admin h2 { font: 600 18px/1.3 var(--font-ui); margin-bottom: 10px; }
+.admin .input { width: 100%; min-height: 36px; padding: 6px 10px; font: 500 14px var(--font-ui); color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.admin textarea.input { resize: vertical; min-height: 3.2em; }
+.admin-card { max-width: 400px; margin: 10vh auto 0; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 14px; }
+.admin-form { display: grid; gap: 10px; }
+.admin-form label { display: grid; gap: 4px; font-size: 14px; }
+.admin-error { min-height: 1.5em; color: var(--accent); font-size: 14px; }
+.admin-page { max-width: 1200px; margin: 0 auto; }
+.admin-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.admin-head h1 { margin-right: auto; }
+.admin-status { min-height: 1.6em; margin: 10px 0; font-size: 14px; color: var(--text-2); }
+.admin-cols { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 24px; align-items: start; }
+.admin-cols > section { padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.admin-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.admin-row .input { flex: 1; min-width: 160px; width: auto; }
+.admin-list { list-style: none; display: grid; gap: 4px; }
+.admin-list li { display: flex; gap: 4px; align-items: center; padding: 4px; border: 1px solid transparent; border-radius: var(--radius); }
+.admin-list li[aria-current] { border-color: var(--accent); background: var(--accent-soft); }
+.admin-pick { flex: 1; min-height: 34px; text-align: left; background: none; border: 0; font: 500 14px var(--font-ui); overflow-wrap: anywhere; }
+.admin-photos { list-style: none; display: grid; gap: 12px; }
+.admin-photos li { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.admin-photos img { width: 140px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-3); }
+.admin-photos .admin-row { margin: 0; }
+@media (max-width: 760px) {
+  .admin-cols { grid-template-columns: 1fr; }
+  .admin-photos li { grid-template-columns: 1fr; }
+}

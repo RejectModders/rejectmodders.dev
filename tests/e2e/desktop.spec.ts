@@ -8,6 +8,12 @@ const middle = async (page: Page, name: string) => {
   const b = (await icon(page, name).boundingBox())!
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
+/** Empty desktop: halfway between the last column of icons and the open window. */
+async function emptyX(page: Page) {
+  const right = Math.max(...(await page.locator(".icons li[data-desk]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))))
+  const left = (await page.locator(".win").first().boundingBox())!.x
+  return Math.round((right + left) / 2)
+}
 /** Drags from a point to a point, leaving the button down when `hold` is set. */
 async function drag(page: Page, from: [number, number], to: [number, number], hold = false) {
   await page.mouse.move(...from)
@@ -45,7 +51,8 @@ test.describe("desktop icons", () => {
     void errors
     const about = await middle(page, "About")
     const projects = await middle(page, "Projects")
-    await drag(page, [280, projects.y + 10], [about.x, about.y], true)
+    const x = await emptyX(page)
+    await drag(page, [x, projects.y + 10], [about.x, about.y], true)
     await expect(page.locator(".lasso")).toBeVisible()
     await expect(icon(page, "About")).toHaveAttribute("data-selected", "")
     await expect(icon(page, "Projects")).toHaveAttribute("data-selected", "")
@@ -56,14 +63,14 @@ test.describe("desktop icons", () => {
 
     const contact = await middle(page, "Contact")
     await page.keyboard.down("Control")
-    await drag(page, [280, contact.y + 4], [contact.x, contact.y])
+    await drag(page, [x, contact.y + 4], [contact.x, contact.y])
     await page.keyboard.up("Control")
     await expect(icon(page, "About")).toHaveAttribute("data-selected", "")
     await expect(icon(page, "Contact")).toHaveAttribute("data-selected", "")
     const second = await picked(page).count()
     expect(second).toBeGreaterThan(first)
 
-    await drag(page, [280, 840], [20, 20], true)
+    await drag(page, [x, 840], [20, 20], true)
     await expect(page.locator(".lasso")).toBeVisible()
     await page.keyboard.press("Escape")
     await page.mouse.up()

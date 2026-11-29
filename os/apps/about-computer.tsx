@@ -2,6 +2,7 @@
 
 // "About this computer": what is true about the machine the visitor is
 // looking at, which is this browser tab. Used by the System app and Settings.
+import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { notify } from "../notify"
 import { usePrefs } from "../prefs"
@@ -32,6 +33,31 @@ export function VersionTap({ version, onUnlock }: { version: string; onUnlock?: 
       </button>
       <span id="version-hint" className="sr-only">RejectOS version number</span>
       <span className="version-count" aria-live="polite">{left > 0 && left <= 3 ? `${left} more` : ""}</span>
+    </>
+  )
+}
+
+/**
+ * The version number as the hidden way in: seven taps reveal Administrator,
+ * which opens the owner's sign in. Hiding it is only for fun; the password
+ * is what protects it.
+ */
+export function VersionUnlock({ version }: { version: string }) {
+  const [unlocked, setUnlocked] = useState(false)
+  return (
+    <>
+      <VersionTap
+        version={version}
+        onUnlock={() => {
+          setUnlocked(true)
+          notify("Administrator unlocked", "The owner's sign in is next to the version number.")
+        }}
+      />
+      {unlocked && (
+        <Link href="/admin" className="btn admin-link" prefetch={false}>
+          Administrator
+        </Link>
+      )}
     </>
   )
 }

@@ -20,7 +20,7 @@ export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
   | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
   | "settings" | "system" | "security" | "games" | "music" | "browser" | "calculator" | "notes" | "paint"
-  | "pictures" | "clock" | "tasks" | "trash" | "not-found"
+  | "pictures" | "photos" | "clock" | "tasks" | "trash" | "not-found"
 
 export interface RouteEntry {
   href: string
@@ -160,6 +160,11 @@ export const apps: AppDef[] = [
     updated: SITE_UPDATED, keywords: ["images", "viewer", "wallpaper", "drawings"],
   },
   {
+    href: "/photos", app: "photos", name: "Photos", path: "~/photos", icon: "camera", desktop: true, index: true, size: [960, 680],
+    title: "Photos", description: "Photo albums from Liam Henry's life, in a viewer with a slideshow that can set any photo as your wallpaper.",
+    updated: SITE_UPDATED, keywords: ["gallery", "albums", "pictures", "slideshow", "camera"],
+  },
+  {
     href: "/clock", app: "clock", name: "Clock", path: "~/clock", icon: "clock", desktop: false, index: false, size: [520, 700],
     title: "Clock and Calendar", description: "A clock with a few time zones, a month calendar, a stopwatch and a countdown timer.",
     updated: SITE_UPDATED, keywords: ["time", "calendar", "date", "timer", "stopwatch", "alarm"],
@@ -265,7 +270,7 @@ export const vfs: VfsNode = place(
       ]),
     ]),
     dir("etc", [file("os-release", "/system"), file("security", "/security")]),
-    dir("bin", ["browser", "calculator", "clock", "music", "notes", "paint", "pictures", "settings", "tasks", "terminal", "trash"].map((name) => file(name, `/${name}`))),
+    dir("bin", ["browser", "calculator", "clock", "music", "notes", "paint", "photos", "pictures", "settings", "tasks", "terminal", "trash"].map((name) => file(name, `/${name}`))),
     file("CREDITS", "/system"),
   ]),
   "",
