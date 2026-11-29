@@ -43,3 +43,20 @@
   .admin-row .input, .admin input[type="file"] { flex-basis: 100%; }
   .admin-upload .btn { flex: 1; }
 }
+/* Status, announcement, music, writing and security panels under the photos. */
+.admin-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; margin-top: 24px; align-items: start; }
+.admin-panel { padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.admin-panel > p { margin-bottom: 12px; }
+.admin-wide { grid-column: 1 / -1; }
+.admin-form .admin-check { display: flex; gap: 8px; align-items: center; }
+.admin-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.admin-note { min-height: 1.5em; font-size: 14px; color: var(--text-2); }
+.admin-table { overflow-x: auto; margin-bottom: 12px; }
+.admin-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin select.input { width: auto; flex: 1; min-width: 0; }
+@media (max-width: 760px) {
+  .admin-panels { gap: 16px; margin-top: 16px; }
+  .admin-panel { padding: 12px; }
+  .admin-check input { width: 24px; height: 24px; }
+}

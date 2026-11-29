@@ -23,6 +23,8 @@ export interface Album {
   slug: string
   name: string
   photos: Photo[]
+  /** The photo shown for the album in the list; the first photo when unset. */
+  cover?: string
 }
 
 export interface GalleryIndex {
@@ -56,7 +58,7 @@ export function photoFile(dir: string, id: string, thumb = false): string {
 /** Short visible text: no control or direction override characters, single spaces, a length limit. */
 export function cleanText(value: unknown, max: number, label: string, required = true): string {
   if (typeof value !== "string") throw new GalleryError(`${label} is missing`)
-  const text = value.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, " ").replace(/\s+/g, " ").trim()
+  const text = value.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim()
   if (required && !text) throw new GalleryError(`${label} is empty`)
   if ([...text].length > max) throw new GalleryError(`${label} is longer than ${max} characters`)
   return text
@@ -80,16 +82,16 @@ function validIndex(raw: unknown): GalleryIndex {
   return {
     albums: albums
       .filter((a) => a && isId(a.id) && str(a.slug) && SLUG.test(a.slug) && str(a.name) && Array.isArray(a.photos))
-      .map((a) => ({
-        id: a.id,
-        slug: a.slug,
-        name: a.name,
-        photos: a.photos
+      .map((a) => {
+        const photos = a.photos
           .filter((p) => p && isId(p.id) && str(p.name) && str(p.caption) && num(p.width) && num(p.height) && str(p.added))
-          .map((p) => ({ id: p.id, name: p.name, caption: p.caption, width: p.width, height: p.height, added: p.added })),
-      })),
+          .map((p) => ({ id: p.id, name: p.name, caption: p.caption, width: p.width, height: p.height, added: p.added }))
+        const cover = photos.some((p) => p.id === a.cover) ? { cover: a.cover } : {}
+        return { id: a.id, slug: a.slug, name: a.name, photos, ...cover }
+      }),
   }
 }
+
 
 const indexFile = (dir: string) => join(dir, "index.json")
 
@@ -109,14 +111,15 @@ export async function prepare(dir: string, app = process.cwd()) {
   if (inside(root, real) || inside(real, root)) throw new GalleryError("GALLERY_DIR resolves into the app folder", 500)
 }
 
-async function writeIndex(dir: string, index: GalleryIndex) {
-  const temp = join(dir, `.index-${newId()}.tmp`)
-  await writeFile(temp, JSON.stringify(index, null, 1), { mode: 0o600, flag: "wx" })
-  // Rename replaces the old index in one step. Windows can refuse while a
+/** Replaces GALLERY_DIR/<name> whole: write a temporary file, then rename it over the old one. */
+export async function writeJson(dir: string, name: string, data: unknown) {
+  const temp = join(dir, `.${name}-${newId()}.tmp`)
+  await writeFile(temp, JSON.stringify(data, null, 1), { mode: 0o600, flag: "wx" })
+  // Rename replaces the old file in one step. Windows can refuse while a
   // reader has the file open, so try a few times.
   for (let attempt = 0; ; attempt++) {
     try {
-      return await rename(temp, indexFile(dir))
+      return await rename(temp, join(dir, name))
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
       if (attempt >= 5 || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")) {
@@ -134,19 +137,23 @@ function queue(): { tail: Promise<unknown> } {
   return (g[key] ??= { tail: Promise.resolve() })
 }
 
-/** Runs one change against the index: read, change, write, one at a time. */
-export function change<T>(dir: string, edit: (index: GalleryIndex) => T | Promise<T>): Promise<{ index: GalleryIndex; result: T }> {
+/** Runs `task` after every change queued before it, so files in GALLERY_DIR change one at a time. */
+export function queued<T>(task: () => Promise<T>): Promise<T> {
   const q = queue()
-  const run = q.tail.then(async () => {
-    await prepare(dir)
-    const index = await readIndex(dir)
-    const result = await edit(index)
-    await writeIndex(dir, index)
-    return { index, result }
-  })
+  const run = q.tail.then(task)
   q.tail = run.catch(() => {})
   return run
 }
+
+/** Runs one change against the index: read, change, write, one at a time. */
+export const change = <T>(dir: string, edit: (index: GalleryIndex) => T | Promise<T>): Promise<{ index: GalleryIndex; result: T }> =>
+  queued(async () => {
+    await prepare(dir)
+    const index = await readIndex(dir)
+    const result = await edit(index)
+    await writeJson(dir, "index.json", index)
+    return { index, result }
+  })
 
 export const removeFiles = (dir: string, ids: string[]) =>
   Promise.all(ids.flatMap((id) => [photoFile(dir, id), photoFile(dir, id, true)].map((f) => unlink(f).catch(() => {}))))
@@ -174,6 +181,8 @@ export type Edit =
   | { op: "edit-photo"; album: unknown; photo: unknown; name: unknown; caption: unknown }
   | { op: "order-photos"; album: unknown; ids: unknown }
   | { op: "delete-photo"; album: unknown; photo: unknown }
+  | { op: "set-cover"; album: unknown; photo: unknown }
+  | { op: "move-photo"; album: unknown; photo: unknown; to: unknown }
 
 /** Applies one admin change in place. Returns the ids of photos whose files should go. */
 export function applyEdit(index: GalleryIndex, edit: Edit): string[] {
@@ -211,7 +220,23 @@ export function applyEdit(index: GalleryIndex, edit: Edit): string[] {
       const album = findAlbum(index, edit.album)
       const photo = findPhoto(album, edit.photo)
       album.photos = album.photos.filter((p) => p !== photo)
+      if (album.cover === photo.id) delete album.cover
       return [photo.id]
+    }
+    case "set-cover": {
+      const album = findAlbum(index, edit.album)
+      album.cover = findPhoto(album, edit.photo).id
+      return []
+    }
+    case "move-photo": {
+      const album = findAlbum(index, edit.album)
+      const photo = findPhoto(album, edit.photo)
+      const to = findAlbum(index, edit.to)
+      if (to === album) throw new GalleryError("The photo is already in that album")
+      album.photos = album.photos.filter((p) => p !== photo)
+      if (album.cover === photo.id) delete album.cover
+      to.photos.push(photo)
+      return []
     }
     default:
       throw new GalleryError("Unknown change")

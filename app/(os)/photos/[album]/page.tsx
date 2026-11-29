@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { Header } from "@/components/content"
 import { JsonLd } from "@/components/json-ld"
 import { findPublicAlbum } from "@/lib/gallery/public"
-import { photoUrl } from "@/lib/gallery/urls"
+import { coverOf, photoUrl } from "@/lib/gallery/urls"
 import { breadcrumbs } from "@/lib/jsonld"
 import { SITE_NAME } from "@/lib/site"
 import { PhotoAlbum } from "@/os/apps/photos"
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!album) return {}
   const title = `${album.name} | Photos | ${SITE_NAME}`
   const href = `/photos/${album.slug}`
-  const first = album.photos[0]
+  const first = coverOf(album)
   const image = { url: photoUrl(first.id), width: first.width, height: first.height, alt: first.caption || first.name }
   return {
     title: { absolute: title },

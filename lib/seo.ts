@@ -6,8 +6,8 @@ import { SITE_NAME } from "./site"
 export const docTitle = (r: RouteEntry) => (r.href === "/" ? r.title : `${r.title} | ${SITE_NAME}`)
 
 /** Title, description, canonical, social cards and robots for one URL. */
-export function pageMetadata(href: string): Metadata {
-  const r = getRoute(href)
+export function pageMetadata(href: string | RouteEntry): Metadata {
+  const r = typeof href === "string" ? getRoute(href) : href
   const title = docTitle(r)
   const image = cardImage(r.href)
   return {

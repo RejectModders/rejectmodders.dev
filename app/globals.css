@@ -677,6 +677,8 @@ dialog::backdrop { background: var(--backdrop); }
 .doc h2::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .doc h3 { font: 600 16px/1.3 var(--font-ui); }
 .doc p + p { margin-top: 14px; }
+.post-body > * + * { margin-top: 14px; }
+.post-body > h3 { margin-top: 24px; }
 .doc ul.bullets { padding-left: 0; list-style: none; }
 .doc ul.bullets li { position: relative; padding-left: 20px; }
 .doc ul.bullets li + li { margin-top: 6px; }

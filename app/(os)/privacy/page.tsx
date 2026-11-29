@@ -17,7 +17,7 @@ export default function Privacy() {
           <h2 id="p-browser">Kept in your browser</h2>
           <p>
             RejectOS saves your settings, window layout, icon positions, terminal history, notes, drawings, wallpaper, trash,
-            game scores and a few small markers (such as whether the welcome notice has been shown) in your browser&apos;s local
+            game scores and a few small markers (such as whether the welcome notice or the current announcement has been shown) in your browser&apos;s local
             and session storage. The site does not send them to its server. <Link href="/settings" prefetch={false}>Settings</Link>,
             under Storage, can erase them, and so can clearing this site&apos;s data in your browser.
           </p>
@@ -40,7 +40,8 @@ export default function Privacy() {
           <ul className="bullets">
             <li>
               Attempts to sign in to the owner&apos;s admin area: the time, the outcome and the IP address they came from (for IPv6,
-              the address block).
+              the address block). The latest 50 are also kept in the server&apos;s memory, and shown only to the owner in the admin
+              area, until the server restarts.
             </li>
             <li>
               Reports a browser sends when the site&apos;s security policy blocks something: the page, the rule and the blocked

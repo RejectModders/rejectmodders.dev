@@ -74,8 +74,8 @@ export async function readBody(req: Request, max: number, ms = 0): Promise<Uint8
 
 export type Allowed = { config: AdminConfig; nonce: string }
 
-/** For changes: on, same origin, signed in, CSRF token. Returns the response to send when refused. */
-export function allow(req: Request): Allowed | Response {
+/** For changes: on, same origin, signed in, CSRF token. Returns the response to send when refused. A plain form post passes its token as `given`. */
+export function allow(req: Request, given = req.headers.get("x-csrf-token")): Allowed | Response {
   const config = adminConfig()
   if (!config) return notFound()
   if (!sameOrigin(req, config)) {
@@ -84,7 +84,7 @@ export function allow(req: Request): Allowed | Response {
   }
   const nonce = readSession(config.secret, cookieValue(req, COOKIE))
   if (!nonce) return json({ error: "Signed out. Sign in again." }, 401)
-  if (!checkCsrf(config.secret, nonce, req.headers.get("x-csrf-token"))) {
+  if (!checkCsrf(config.secret, nonce, given)) {
     securityLog("admin.csrf", { path: new URL(req.url).pathname })
     return json({ error: "Refused." }, 403)
   }
@@ -99,3 +99,14 @@ export function failure(err: unknown): Response {
 }
 
 export const decode = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: false }).decode(bytes)
+
+/** Reads one JSON change of at most 64 KB with a string `op`, or answers why not. */
+export async function readChange<T extends { op: string }>(req: Request): Promise<T | Response> {
+  const body = await readBody(req, 64 * 1024)
+  if (!body) return json({ error: "Too large." }, 413)
+  try {
+    const edit = JSON.parse(decode(body))
+    if (edit && typeof edit === "object" && typeof edit.op === "string") return edit
+  } catch {}
+  return json({ error: "Expected one change as JSON." }, 400)
+}

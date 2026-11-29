@@ -1,14 +1,14 @@
 // Server rendered parts of the shell: desktop icons, the phone
 // dock and the boot screen. None of it ships as client code.
 import Link from "next/link"
-import { apps, desktopLinks } from "@/lib/registry"
+import { apps, desktopLinks, writingApp } from "@/lib/registry"
 import { Icon, Mark } from "../icons"
 
-export function DesktopIcons() {
+export function DesktopIcons({ writing = false }: { writing?: boolean }) {
   return (
     <nav className="icons" aria-label="Apps">
       <ul>
-        {apps
+        {[...apps, ...(writing ? [writingApp] : [])]
           .filter((a) => a.app !== "home")
           .map((a) => (
             <li key={a.href} data-item data-desk={a.desktop || undefined}>

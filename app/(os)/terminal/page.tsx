@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { siteSettings } from "@/lib/gallery/settings"
 import { pageMetadata } from "@/lib/seo"
 import { terminalFiles } from "@/lib/terminal-files"
 import { OS_VERSION } from "@/lib/site"
@@ -8,9 +9,8 @@ import { entries, HOME, lookup } from "@/os/term/fs"
 
 export const metadata = pageMetadata("/terminal")
 
-const files = terminalFiles()
-
-export default function TerminalPage() {
+export default async function TerminalPage() {
+  const files = terminalFiles(await siteSettings())
   const home = lookup(files, HOME).node!
   const names = entries(home).map(([name, n]) => (n.children ? `${name}/` : name))
   return (

@@ -100,6 +100,18 @@ export const breadcrumbs = (trail: [string, string][]): Node => ({
   itemListElement: [["Home", "/"] as [string, string], ...trail].map(([name, href], i) => ({ "@type": "ListItem", position: i + 1, name, item: pageUrl(href) })),
 })
 
+/** One post in the Writing app. */
+export const blogPosting = (p: { slug: string; title: string; description: string; published: string; updated: string }): Node => ({
+  "@type": "BlogPosting",
+  headline: p.title,
+  description: p.description,
+  datePublished: p.published,
+  dateModified: p.updated > p.published ? p.updated : p.published,
+  url: pageUrl(`/writing/${p.slug}`),
+  mainEntityOfPage: pageUrl(`/writing/${p.slug}`),
+  author: personRef,
+})
+
 /** Every node a registered page describes itself with. */
 export function structuredData(href: string): Node[] {
   const route = findRoute(href)

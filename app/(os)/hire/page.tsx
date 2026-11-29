@@ -2,16 +2,19 @@ import Link from "next/link"
 import { Header } from "@/components/content"
 import { hire } from "@/content/hire"
 import { profile } from "@/content/profile"
+import { siteSettings } from "@/lib/gallery/settings"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
 export const metadata = pageMetadata("/hire")
 
-export default function Hire() {
+export default async function Hire() {
+  const status = await siteSettings()
   return (
     <AppWindow href="/hire">
       <article className="doc">
-        <Header kicker={hire.status} title="Hire me" lede={hire.summary} />
+        <Header kicker={status.open ? hire.status : status.label} title="Hire me" lede={hire.summary} />
+        {status.line && <p><strong>{status.line}</strong></p>}
         <section aria-labelledby="roles">
           <h2 id="roles">What I can do for you</h2>
           <ul className="bullets">

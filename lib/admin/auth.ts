@@ -13,9 +13,30 @@ export const MAX_PASSWORD = 1024
 /** Shared by every route bundle in this process. */
 function state() {
   const key = Symbol.for("rejectos.admin.sessions")
-  const g = globalThis as unknown as Record<symbol, { sessions: Map<string, number>; lastStep: number } | undefined>
-  return (g[key] ??= { sessions: new Map(), lastStep: 0 })
+  type State = { sessions: Map<string, number>; lastStep: number; attempts: Attempt[] }
+  const g = globalThis as unknown as Record<symbol, State | undefined>
+  const s: State = (g[key] ??= { sessions: new Map(), lastStep: 0, attempts: [] })
+  // A state made by code from before the attempt list existed (a dev reload) gets one.
+  s.attempts ??= []
+  return s
 }
+
+/** One sign in attempt for the owner's security panel: never the password or code, only when, how it went and the limiter key. */
+export interface Attempt {
+  at: string
+  outcome: "signed in" | "wrong" | "held back"
+  client: string
+}
+const ATTEMPTS_MAX = 50
+
+export function recordAttempt(outcome: Attempt["outcome"], client: string, now = Date.now()) {
+  const { attempts } = state()
+  attempts.unshift({ at: new Date(now).toISOString(), outcome, client: client.slice(0, 80) })
+  attempts.length = Math.min(attempts.length, ATTEMPTS_MAX)
+}
+
+/** The latest attempts since the server started, newest first. */
+export const recentAttempts = (): Attempt[] => state().attempts.map((a) => ({ ...a }))
 
 export function safeEqual(a: Buffer | string, b: Buffer | string): boolean {
   const x = Buffer.isBuffer(a) ? a : Buffer.from(a)
@@ -77,7 +98,7 @@ export function isKnownDevice(secret: Buffer, token: string | undefined, now = D
   return !!m && Number(m[1]) > now && safeEqual(m[2], sign(secret, `device.${m[1]}`))
 }
 
-export const csrfToken =(secret: Buffer, nonce: string) => sign(secret, `csrf.${nonce}`)
+export const csrfToken = (secret: Buffer, nonce: string) => sign(secret, `csrf.${nonce}`)
 
 export function checkCsrf(secret: Buffer, nonce: string, given: string | null): boolean {
   return typeof given === "string" && given.length < 100 && safeEqual(given, csrfToken(secret, nonce))

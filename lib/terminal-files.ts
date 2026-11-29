@@ -2,7 +2,6 @@
 // each page's text as a real file, plus the system files a machine has.
 import { contributions } from "@/content/contributions"
 import { hire } from "@/content/hire"
-import { playlist } from "@/content/music"
 import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
 import { skillGroups } from "@/content/skills"
@@ -12,6 +11,7 @@ import { WELCOME_NOTES } from "@/os/notes-welcome"
 import { bootLog } from "@/os/shell/boot-log"
 import type { FsNode } from "@/os/term/fs"
 import { commands } from "@/os/term/shell"
+import { offTheClock, view, type SiteSettings } from "./gallery/settings"
 import { securityHeaders } from "./headers"
 import { apps, findRoute, friends, getGame, getProject, getVenture, vfs, type VfsNode } from "./registry"
 import { OS_NAME, OS_VERSION } from "./site"
@@ -21,7 +21,7 @@ const bullets = (items: string[]) => items.map((i) => `- ${i}`).join("\n")
 const entry = (e: ResumeEntry) =>
   text(`${e.title}${e.org && `, ${e.org}`}${e.period && ` (${e.period})`}`, e.bullets && bullets(e.bullets))
 
-function page(href: string): string {
+function page(href: string, s: SiteSettings): string {
   const { numbers } = profile
   const project = href.startsWith("/projects/") ? getProject(href.slice(10)) : undefined
   if (project) {
@@ -43,8 +43,8 @@ function page(href: string): string {
   const pages: Record<string, () => string> = {
     "/about": () =>
       text(
-        `# ${profile.name} (${profile.alternateName})`, "", profile.bio.join("\n\n"), "", "## Right now", bullets(profile.now), "",
-        "## Off the clock", bullets(profile.offTheClock.map((o) => `${o.title}: ${o.body}`)), "",
+        `# ${profile.name} (${profile.alternateName})`, "", profile.bio.join("\n\n"), "", "## Right now", bullets(s.now), "",
+        "## Off the clock", bullets(offTheClock(s.playlist.name).map((o) => `${o.title}: ${o.body}`)), "",
         `## By the numbers, as of ${numbers.asOf}`,
         bullets([
           `${numbers.codingHours} hours of coding tracked by WakaTime, all time`,
@@ -53,7 +53,8 @@ function page(href: string): string {
         ]),
       ),
     "/contact": () => text("# Contact", "", `Email: ${profile.email}`, ...profile.socials.map((s) => `${s.label}: ${s.href}${s.note ? `\n    ${s.note}` : ""}`)),
-    "/hire": () => text(`# ${hire.status}`, "", hire.summary, "", bullets(hire.roles), "", "## Done so far", bullets(hire.strengths), "", hire.howToReach),
+    "/hire": () => text(`# ${s.open ? hire.status : s.label}`, s.line && `
+${s.line}`, "", hire.summary, "", bullets(hire.roles), "", "## Done so far", bullets(hire.strengths), "", hire.howToReach),
     "/resume": () =>
       text(
         `# ${profile.name}`, resume.headline, `${profile.location.display}  ${profile.email}`, "", resume.summary, "",
@@ -81,17 +82,17 @@ const file = (content: string, more: Partial<FsNode> = {}): FsNode => ({ text: c
 const dir = (children: Record<string, FsNode>, more: Partial<FsNode> = {}): FsNode => ({ children, owner: "root", mode: 0o755, mtime: today, ...more })
 
 /** A registry entry as a read only file or folder; programs can be run. */
-function fromVfs(node: VfsNode, runnable: boolean): FsNode {
+function fromVfs(node: VfsNode, runnable: boolean, s: SiteSettings): FsNode {
   if (node.children) {
-    const children = Object.fromEntries(node.children.map((c) => [c.name, fromVfs(c, runnable || c.name === "games" || c.name === "bin")]))
+    const children = Object.fromEntries(node.children.map((c) => [c.name, fromVfs(c, runnable || c.name === "games" || c.name === "bin", s)]))
     return dir(children, { owner: "liam", mode: 0o555, href: node.href })
   }
   const mtime = findRoute(node.href)!.updated
-  return file(page(node.href), { owner: runnable ? "root" : "liam", mode: runnable ? 0o555 : 0o444, href: node.href, mtime })
+  return file(page(node.href, s), { owner: runnable ? "root" : "liam", mode: runnable ? 0o555 : 0o444, href: node.href, mtime })
 }
 
-export function terminalFiles(): FsNode {
-  const root = fromVfs(vfs, false)
+export function terminalFiles(s: SiteSettings = view()): FsNode {
+  const root = fromVfs(vfs, false, s)
   const at = (node: FsNode, name: string) => node.children![name]
   const etc = at(root, "etc")
   const home = at(root, "home")
@@ -102,7 +103,7 @@ export function terminalFiles(): FsNode {
 
   // Every built in and every app can be listed in /bin.
   for (const name of Object.keys(commands)) bin.children![name] ??= file("rmsh built in\n", { mode: 0o755 })
-  for (const a of apps) if (a.app !== "home") bin.children![a.app] ??= file(page(a.href), { mode: 0o755, href: a.href })
+  for (const a of apps) if (a.app !== "home") bin.children![a.app] ??= file(page(a.href, s), { mode: 0o755, href: a.href })
 
   Object.assign(etc.children!, {
     motd: file(
@@ -119,10 +120,10 @@ export function terminalFiles(): FsNode {
   })
 
   Object.assign(liam.children!, {
-    "music.m3u": file(text("#EXTM3U", `# ${playlist.name}. Play it with: open music`, playlist.href), { owner: "liam", mode: 0o444, href: "/music" }),
+    "music.m3u": file(text("#EXTM3U", `# ${s.playlist.name}. Play it with: open music`, s.playlist.href), { owner: "liam", mode: 0o444, href: "/music" }),
     notes: dir(Object.fromEntries(Object.entries(WELCOME_NOTES).map(([name, body]) => [name, file(body, { owner: "liam" })])), { owner: "liam" }),
     ".bashrc": file(text("# rmsh reads nothing from here. It just looks right.", "export EDITOR=nano"), { owner: "liam", mode: 0o444 }),
-    ".plan": file(text(...profile.now), { owner: "liam", mode: 0o444 }),
+    ".plan": file(text(...s.now), { owner: "liam", mode: 0o444 }),
     ".arcade": file(
       text(
         "A wallpaper is hidden in this machine.", "",

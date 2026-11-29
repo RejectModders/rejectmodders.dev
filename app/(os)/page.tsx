@@ -2,12 +2,14 @@ import Link from "next/link"
 import { Ext, ProjectCard } from "@/components/content"
 import { profile } from "@/content/profile"
 import { projects } from "@/content/projects"
+import { siteSettings } from "@/lib/gallery/settings"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
 export const metadata = pageMetadata("/")
 
-export default function Home() {
+export default async function Home() {
+  const status = await siteSettings()
   const featured = projects.filter((p) => p.featured)
   return (
     <AppWindow href="/">
@@ -22,10 +24,11 @@ export default function Home() {
           </h1>
         </div>
         <p className="row">
-          <span className="chip chip-accent chip-dot">{profile.status.label}</span>
+          <span className="chip chip-accent chip-dot">{status.label}</span>
           <span className="chip">{profile.role}</span>
           <span className="chip">{profile.location.display}</span>
         </p>
+        {status.line && <p className="muted" style={{ marginTop: 10 }}>{status.line}</p>}
         <p className="lede" style={{ marginTop: 16 }}>
           {profile.tagline} Founder of <Link href="/ventures/wslatl">WSLATL LLC</Link> and creator of{" "}
           <Link href="/ventures/vulnradar">VulnRadar</Link>.

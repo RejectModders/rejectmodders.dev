@@ -2,13 +2,15 @@ import Link from "next/link"
 import { Ext, Go, Header, Socials } from "@/components/content"
 import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
+import { offTheClock, siteSettings } from "@/lib/gallery/settings"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
 export const metadata = pageMetadata("/about")
 
-export default function About() {
+export default async function About() {
   const { numbers } = profile
+  const s = await siteSettings()
   return (
     <AppWindow href="/about">
       <article className="doc">
@@ -17,7 +19,8 @@ export default function About() {
           <div><dt>Name</dt><dd>{profile.name}</dd></div>
           <div><dt>Online</dt><dd>{profile.alternateName}</dd></div>
           <div><dt>Based in</dt><dd>{profile.location.display}</dd></div>
-          <div><dt>Open to</dt><dd>IT, web, support and operations</dd></div>
+          <div><dt>Open to</dt><dd>{s.open ? "IT, web, support and operations" : s.label}</dd></div>
+          {s.line && <div><dt>Status</dt><dd>{s.line}</dd></div>}
         </dl>
         {profile.bio.map((p) => (
           <p key={p}>{p}</p>
@@ -26,7 +29,7 @@ export default function About() {
         <section aria-labelledby="now">
           <h2 id="now">Right now</h2>
           <ul className="bullets">
-            {profile.now.map((n) => (
+            {s.now.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ul>
@@ -61,7 +64,7 @@ export default function About() {
         <section aria-labelledby="off">
           <h2 id="off">Off the clock</h2>
           <ul className="cards">
-            {profile.offTheClock.map((o) => (
+            {offTheClock(s.playlist.name).map((o) => (
               <li key={o.title} className="card">
                 <h3>{o.title}</h3>
                 <p>{o.body}</p>

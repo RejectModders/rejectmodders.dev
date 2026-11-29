@@ -20,7 +20,7 @@ export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
   | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
   | "settings" | "system" | "security" | "games" | "music" | "browser" | "calculator" | "notes" | "paint"
-  | "pictures" | "photos" | "clock" | "tasks" | "trash" | "privacy" | "terms" | "not-found"
+  | "pictures" | "photos" | "writing" | "clock" | "tasks" | "trash" | "privacy" | "terms" | "not-found"
 
 export interface RouteEntry {
   href: string
@@ -207,6 +207,13 @@ export const apps: AppDef[] = [
     updated: SITE_UPDATED, keywords: ["preferences", "theme", "dark", "light"],
   },
 ]
+
+/** Writing gets its icon only while a post is published, so it stays out of `apps` and the static lists built from it. */
+export const writingApp: AppDef = {
+  href: "/writing", app: "writing", name: "Writing", path: "~/writing", icon: "note", desktop: true, index: true, size: [820, 720],
+  title: "Writing", description: "Short posts by Liam Henry, written on RejectOS.",
+  updated: SITE_UPDATED,
+}
 
 /** Desktop shortcuts to other sites: the partner card's website. */
 export const desktopLinks = friends

@@ -1,12 +1,13 @@
 import { Ext } from "@/components/content"
-import { playlist } from "@/content/music"
+import { siteSettings } from "@/lib/gallery/settings"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 import { Player, StopMusic } from "@/os/apps/music"
 
 export const metadata = pageMetadata("/music")
 
-export default function Music() {
+export default async function Music() {
+  const { playlist } = await siteSettings()
   return (
     <AppWindow href="/music">
       <div className="app music">

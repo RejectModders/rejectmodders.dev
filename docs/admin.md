@@ -1,8 +1,9 @@
-# Photos and the admin area
+# Photos, Writing and the admin area
 
-The Photos app (`/photos`) shows albums from a folder on the server. The admin
-area (`/admin`) is where the owner signs in to create albums and upload
-photos. It is off, and answers 404, until the server has a valid
+The Photos app (`/photos`) shows albums from a folder on the server, and the
+Writing app (`/writing`) shows posts kept in the same folder. The admin area
+(`/admin`) is where the owner signs in to manage them and a few settings
+visitors see. It is off, and answers 404, until the server has a valid
 configuration.
 
 ## 1. Make the password hash and session secret
@@ -34,7 +35,7 @@ Set these where the service gets its environment (a systemd unit's
 
 | Variable | Value |
 | --- | --- |
-| `GALLERY_DIR` | Absolute path outside the app folder, for example `/srv/rejectmodders/gallery`. Created on first upload. |
+| `GALLERY_DIR` | Absolute path outside the app folder, for example `/srv/rejectmodders/gallery`. Created on the first save. Also set it for `npm run build` (section 9). |
 | `ADMIN_PASSWORD_HASH` | From step 1. |
 | `ADMIN_SESSION_SECRET` | From step 1. |
 | `ADMIN_TOTP_SECRET` | Optional, from `--totp`. |
@@ -135,15 +136,19 @@ Access application for `rejectmodders.dev/admin` and
 ## 7. Backups
 
 Everything lives in `GALLERY_DIR`: `index.json` (albums, names, captions,
-order) and `photos/` (the images, already stripped of location and camera
-data). Back up the whole folder, for example nightly:
+covers, order), `photos/` (the images, already stripped of location and camera
+data), `settings.json` (status, announcement, playlist) and `posts.json`
+(posts and drafts). **Download a backup** in the admin's Security panel gives
+the whole folder as one `.tar.gz`, streamed, which Windows File Explorer, macOS
+and `tar -xzf` open. Only regular files inside the folder go in; links are not
+followed. On the server, back up the folder itself, for example nightly:
 
 ```sh
 tar -czf /backups/gallery-$(date +%F).tar.gz -C /srv/rejectmodders gallery
 ```
 
 To restore, stop the service, put the folder back, and start it again.
-`index.json` is replaced in one step on every change, so a copy taken while
+Each JSON file is replaced in one step on every change, so a copy taken while
 the site runs is consistent; a photo uploaded during the copy may be missing
 from it.
 
@@ -163,3 +168,52 @@ from it.
   to 200 characters).
 - A sign in request or CSP report larger than a few KB, or one that has not
   arrived in full after 5 seconds, is dropped unread.
+
+## 9. What the admin can change
+
+- **Photos.** Albums, uploads, names, captions and order as above. **Make
+  cover** picks the photo shown for an album in the list and on its share
+  card (the first photo when none is chosen). **Move** sends a photo to another
+  album; its address and file stay the same.
+- **Status.** The "Open to opportunities" switch, an optional status line (120
+  characters) and the "Right now" list (1 to 8 lines, 200 characters each).
+  Home, About, Hire and the Terminal show them.
+- **Announcement.** An optional message (280 characters) with an optional
+  https link. Visitors see it once per browser session as a notification;
+  changing the text shows it again. The switch turns it off without losing it.
+- **Music.** Paste any `open.spotify.com` playlist address. Only the playlist
+  id is kept; tracking parameters such as `?si=` are dropped. The name is shown
+  in Music and on About. The page description in search results still names
+  the original playlist.
+- **Writing.** Posts start as drafts. Drafts are only ever shown in the admin.
+  Publishing gives the post a page at `/writing/<slug>` with its own title,
+  description, share card and BlogPosting data, adds it to the sitemap, and
+  puts the Writing icon on the desktop while at least one post is published.
+  The text is plain: a blank line starts a paragraph, a line starting with `#`
+  or `##` is a heading, and https addresses (bare, or `[label](https://...)`)
+  become links. Nothing in a post is ever treated as HTML. Renaming a post
+  keeps its address.
+- **Security.** The latest 50 sign in attempts since the server started: time
+  (UTC), outcome and the client address the limiter uses. Never a password or
+  code. **Sign out everywhere** ends every session, this one included.
+
+Every stored value is checked for type and length when it is saved and again
+when it is read, so a hand edited file can only fall back to the defaults.
+With nothing saved, every page reads exactly as the code in `content/` says.
+
+### How pages pick up a change
+
+Home, About, Hire, Music, Terminal and the desktop are prerendered by `next
+build` and served from the server's cache, as before. A save in the admin
+marks them stale (`revalidatePath`), and the next visit renders them again
+with the new values, so a change shows at once. Photos and Writing pages read
+the folder on every request.
+
+Because the build renders those pages too, run it with `GALLERY_DIR` set to
+the same folder, for example `GALLERY_DIR=/srv/rejectmodders/gallery npm run
+build`. A build without it bakes in the defaults until the next save in the
+admin. The server cache lives in `.next/`, so a running site keeps saved
+changes across restarts.
+
+If Cloudflare is set to cache HTML (a "Cache Everything" rule), purge it after
+a change, or the old page stays until the rule's time runs out.

@@ -91,7 +91,9 @@ export function NoticeRow({ notice, onLeave }: { notice: Notice; onLeave?: () =>
         <p>{notice.body}</p>
         <small>{formatTime(new Date(notice.at), clock)}</small>
       </div>
-      {notice.href && (
+      {notice.href?.startsWith("https://") ? (
+        <a className="btn" href={notice.href} target="_blank" rel="noopener noreferrer" onClick={() => dismiss(notice.id)}>Open<span className="sr-only"> (opens in a new tab)</span></a>
+      ) : notice.href && (
         <button type="button" className="btn" onClick={() => { onLeave?.(); dismiss(notice.id); wm.go(notice.href!) }}>Open</button>
       )}
       <button type="button" className="win-btn" aria-label={`Dismiss ${notice.title}`} onClick={() => dismiss(notice.id)}>

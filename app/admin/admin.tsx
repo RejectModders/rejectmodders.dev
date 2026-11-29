@@ -3,9 +3,9 @@
 import { plural } from "@/lib/plural"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useRef, useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent, type ReactNode } from "react"
 import type { GalleryIndex } from "@/lib/gallery/store"
-import { photoUrl } from "@/lib/gallery/urls"
+import { coverOf, photoUrl } from "@/lib/gallery/urls"
 
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif"
 
@@ -66,7 +66,7 @@ const swap = (ids: string[], i: number, by: number) => {
   return next
 }
 
-export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }) {
+export function Admin({ csrf, initial, children }: { csrf: string; initial: GalleryIndex; children?: ReactNode }) {
   const [index, setIndex] = useState(initial)
   const [selected, setSelected] = useState(initial.albums[0]?.id ?? "")
   const [status, setStatus] = useState("")
@@ -133,6 +133,8 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
   }
 
   const albumIds = index.albums.map((a) => a.id)
+  const cover = album && coverOf(album)
+  const others = index.albums.filter((a) => a !== album)
 
   return (
     <div className="admin-page">
@@ -226,6 +228,9 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
                       <button type="submit" className="btn" disabled={busy}>Save</button>
                       <button type="button" className="btn" aria-label={`Move ${p.name} earlier`} disabled={busy || i === 0} onClick={() => edit({ op: "order-photos", album: album.id, ids: swap(album.photos.map((x) => x.id), i, -1) }, "Photos reordered.")}>Earlier</button>
                       <button type="button" className="btn" aria-label={`Move ${p.name} later`} disabled={busy || i === album.photos.length - 1} onClick={() => edit({ op: "order-photos", album: album.id, ids: swap(album.photos.map((x) => x.id), i, 1) }, "Photos reordered.")}>Later</button>
+                      <button type="button" className="btn" aria-pressed={p === cover} disabled={busy || p === cover} onClick={() => edit({ op: "set-cover", album: album.id, photo: p.id }, "Cover chosen.")}>
+                        {p === cover ? "Cover" : "Make cover"}
+                      </button>
                       <button
                         type="button"
                         className="btn"
@@ -235,6 +240,25 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
                         Delete
                       </button>
                     </div>
+                    {others.length > 0 && (
+                      <div className="admin-row">
+                        <label className="sr-only" htmlFor={`move-${p.id}`}>Move {p.name} to album</label>
+                        <select id={`move-${p.id}`} className="input" defaultValue={others[0].id}>
+                          {others.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => {
+                            const to = (document.getElementById(`move-${p.id}`) as HTMLSelectElement).value
+                            edit({ op: "move-photo", album: album.id, photo: p.id, to }, `Moved to ${others.find((a) => a.id === to)?.name}.`)
+                          }}
+                        >
+                          Move
+                        </button>
+                      </div>
+                    )}
                   </form>
                 </li>
               ))}
@@ -242,6 +266,7 @@ export function Admin({ csrf, initial }: { csrf: string; initial: GalleryIndex }
           </section>
         )}
       </div>
+      {children}
     </div>
   )
 }
