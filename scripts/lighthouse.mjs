@@ -25,7 +25,7 @@ function measure(path, preset) {
   rmSync(output, { force: true })
   const run = spawnSync(
     process.execPath,
-    [cli, base + path, "--quiet", "--output=json", `--output-path=${output}`, "--chrome-flags=--headless=new", ...(preset === "desktop" ? ["--preset=desktop"] : [])],
+    [cli, base + path, "--quiet", "--output=json", `--output-path=${output}`, `--chrome-flags=--headless=new${process.env.CI ? " --no-sandbox" : ""}`, ...(preset === "desktop" ? ["--preset=desktop"] : [])],
     { env: { ...process.env, CHROME_PATH: chromium.executablePath() }, encoding: "utf8", timeout: 180_000 },
   )
   let report

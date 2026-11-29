@@ -42,7 +42,7 @@ test("Amanda has her own card, and is-it.pink is a link with its story", async (
   await page.goto("/friends")
   await live(page)
   const card = page.getByRole("region", { name: "Amanda" })
-  await expect(card.getByRole("link", { name: /littlerahbit\.com/ })).toHaveAttribute("href", "https://littlerahbit.com")
+  await expect(card.getByRole("link", { name: "littlerahbit.com" })).toHaveAttribute("href", "https://littlerahbit.com")
 
   await page.goto("/contact")
   await live(page)

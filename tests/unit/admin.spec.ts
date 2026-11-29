@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { createHmac, randomBytes } from "node:crypto"
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
 import sharp from "sharp"
 import { checkCsrf, checkPassword, checkTotp, csrfToken, DEVICE_SECONDS, deviceToken, endSession, isKnownDevice, readSession, SESSION_SECONDS, startSession, totpCode } from "../../lib/admin/auth"
@@ -362,7 +362,7 @@ test.describe("path handling", () => {
   test("the gallery folder must be absolute and outside the app folder", () => {
     const outside = temp()
     expect(galleryDir({ GALLERY_DIR: outside }, app)).toBe(resolve(outside))
-    for (const dir of ["", "photos", "./photos", join(app, "public"), join(app, ".next"), app, resolve(app, ".."), join(app, "..", "rejectmodders.dev-os", "data")]) {
+    for (const dir of ["", "photos", "./photos", join(app, "public"), join(app, ".next"), app, resolve(app, ".."), join(app, "..", basename(app), "data")]) {
       expect(galleryDir({ GALLERY_DIR: dir }, app), dir).toBeNull()
     }
   })

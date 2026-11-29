@@ -195,7 +195,7 @@ export class Shell {
     let common = matches[0]
     for (const m of matches) while (!m.startsWith(common)) common = common.slice(0, -1)
     const done = matches.length === 1
-    const next = common.replace(/ /g, "\\ ") + (done && !common.endsWith("/") ? " " : "")
+    const next = common.replace(/[\\ ]/g, "\\$&") + (done && !common.endsWith("/") ? " " : "")
     const start = before.length - raw.length
     return {
       text: text.slice(0, start) + next + text.slice(caret),
