@@ -69,8 +69,11 @@ changing `ADMIN_SESSION_SECRET`, signs out every session.
 ## 4. Behind Cloudflare and a reverse proxy
 
 Sign in is limited per visitor address: five free tries, then a wait that
-doubles after every failure (up to 15 minutes), and at most 100 failures an
-hour from everyone together. The address comes from one header only,
+doubles after every failure (up to 15 minutes). After 100 failures in an hour
+from everyone together, sign in slows down to one attempt every 30 seconds
+for everyone until the hour has passed, so even an attacker with endless
+addresses gets at most about 220 guesses an hour, while nobody can lock the
+owner out: the longest wait is 30 seconds. The address comes from one header only,
 `ADMIN_CLIENT_IP_HEADER`, which must be a header that your own edge
 overwrites:
 
@@ -87,9 +90,22 @@ overwrites:
   sent.
 
 A request without a valid single address in the header shares one "unknown"
-limit, so leaving it out never buys extra tries. The global ceiling means a
-large attack can pause sign in for everyone for up to an hour; restarting the
-service clears it, and Cloudflare Access (below) stops it reaching the form.
+limit, so leaving it out never buys extra tries.
+
+A good sign in also sets a second cookie, `__Host-rjos-device`, signed with
+`ADMIN_SESSION_SECRET` and valid for 90 days. It does not sign you in. A
+browser that has it gets its own limits (the same numbers, counted
+separately), so a flood of failures from strangers never slows down a browser
+you have used before. Changing `ADMIN_SESSION_SECRET` voids every one.
+
+During a large attack the owner on a new browser waits at most 30 seconds
+between tries, but an attacker who sends requests all the time can take most
+of those slots. Then sign in from a browser you used before, or restart the
+service (it clears the counts). Cloudflare Access (section 6) is the real
+answer: it stops attackers before they reach the form at all.
+
+`npm start` listens on `127.0.0.1` only, so the proxy or Tunnel must run on the
+same machine and visitors can never reach the app around it.
 
 ## 5. Request body limits
 
@@ -104,9 +120,10 @@ earlier:
 - Cloudflare: 100 MB per request on Free and Pro, so 20 MB photos pass. A
   Tunnel has the same limit.
 
-## 6. Cloudflare Access (optional extra layer)
+## 6. Cloudflare Access (recommended)
 
-For a second lock in front of the password, add a Cloudflare Zero Trust
+This is the strongest protection for the admin area: brute force and the
+lockouts above both need the sign in form, and Access hides it. Add a Cloudflare Zero Trust
 Access application for `rejectmodders.dev/admin` and
 `rejectmodders.dev/admin/*` with a policy that allows only your email. Leave
 `/media/*` and `/photos/*` public. Visitors then never reach the sign in form.
@@ -137,4 +154,8 @@ from it.
   day by Cloudflare. To make a deleted photo disappear from Cloudflare at
   once, purge its `/media/...` address in the Cloudflare dashboard.
 - Security events (sign in, failures, limits, refused requests) are logged as
-  one JSON line each, without passwords, hashes, cookies or secrets.
+  one JSON line each, without passwords, hashes, cookies or secrets. So are
+  CSP reports (`csp.violation`, page, directive and blocked address, each cut
+  to 200 characters).
+- A sign in request or CSP report larger than a few KB, or one that has not
+  arrived in full after 5 seconds, is dropped unread.

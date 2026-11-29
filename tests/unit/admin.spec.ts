@@ -6,9 +6,9 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
 import sharp from "sharp"
-import { checkCsrf, checkPassword, checkTotp, csrfToken, endSession, readSession, SESSION_SECONDS, startSession, totpCode } from "../../lib/admin/auth"
+import { checkCsrf, checkPassword, checkTotp, csrfToken, DEVICE_SECONDS, deviceToken, endSession, isKnownDevice, readSession, SESSION_SECONDS, startSession, totpCode } from "../../lib/admin/auth"
 import { readBody, sameOrigin } from "../../lib/admin/guard"
-import { clientKey, createLimiter, FORGET_AFTER, FREE_TRIES, GLOBAL_FAILURES, MAX_WAIT } from "../../lib/admin/limit"
+import { clientKey, createLimiter, deviceKey, FORGET_AFTER, FREE_TRIES, GLOBAL_FAILURES, MAX_WAIT, SLOW_EVERY } from "../../lib/admin/limit"
 import { base32, galleryDir, parseHash, readAdminConfig, type AdminConfig } from "../../lib/gallery/config"
 import { MAX_FILE_BYTES, processImage, sniff } from "../../lib/gallery/images"
 import { applyEdit, change, cleanText, isId, newId, photoFile, readIndex, slugFor, type GalleryIndex } from "../../lib/gallery/store"
@@ -179,8 +179,47 @@ test.describe("rate limiting", () => {
     // Forged addresses each get free tries, but all failures together hit a ceiling.
     const many = createLimiter()
     for (let i = 0; i < GLOBAL_FAILURES; i++) many.fail(`ip4:10.0.${i >> 8}.${i & 255}`, t)
-    expect(many.wait("ip4:192.0.2.1", t)).toBeGreaterThan(0)
+    expect(many.wait("ip4:192.0.2.1", t)).toBe(0)
+    expect(many.wait("ip4:192.0.2.2", t)).toBe(SLOW_EVERY)
     expect(many.wait("ip4:192.0.2.1", t + 60 * 60_000 + 1)).toBe(0)
+  })
+
+  test("past the ceiling sign in slows down instead of stopping, and known browsers keep their own lane", () => {
+    // An attacker with endless addresses who takes every slot for an hour gets
+    // the ceiling plus one guess per slot, never a fast brute force.
+    const limits = createLimiter()
+    const start = 5_000_000
+    let guesses = 0
+    for (let t = start, i = 0; t < start + 60 * 60_000; t += 100, i++) {
+      const key = `ip6:2001:db8:${i.toString(16)}::/64`
+      if (limits.wait(key, t) === 0) {
+        limits.fail(key, t)
+        guesses++
+      }
+    }
+    expect(guesses).toBeLessThanOrEqual(GLOBAL_FAILURES + (60 * 60_000) / SLOW_EVERY + 1)
+    // A stranger, even the owner on a new browser, waits at most one slot, never an hour.
+    const owner = limits.wait("ip4:198.51.100.10", start + 60 * 60_000)
+    expect(owner).toBeLessThanOrEqual(SLOW_EVERY)
+    // A browser that signed in before is untouched by the flood, even behind the attacker's address.
+    expect(limits.wait(deviceKey("ip6:2001:db8:0::/64"), start + 60 * 60_000)).toBe(0)
+    // And that lane has the same limits of its own.
+    const known = deviceKey("ip4:198.51.100.10")
+    for (let i = 0; i < FREE_TRIES; i++) limits.fail(known, start)
+    expect(limits.wait(known, start)).toBe(1000)
+  })
+
+  test("the device cookie is signed, expires and cannot be made without the secret", () => {
+    const secret = randomBytes(32)
+    const now = Date.now()
+    const token = deviceToken(secret, now)
+    expect(isKnownDevice(secret, token, now)).toBe(true)
+    expect(isKnownDevice(randomBytes(32), token, now)).toBe(false)
+    expect(isKnownDevice(secret, token, now + DEVICE_SECONDS * 1000 + 1)).toBe(false)
+    const [expires, mac] = token.split(".")
+    expect(isKnownDevice(secret, `${Number(expires) + 1000}.${mac}`, now)).toBe(false)
+    expect(isKnownDevice(secret, undefined, now)).toBe(false)
+    expect(isKnownDevice(secret, "", now)).toBe(false)
   })
 
   test("only one attempt per client runs at a time", () => {
@@ -276,6 +315,34 @@ test.describe("upload validation", () => {
     expect(await readBody(post({ "content-length": "10" }), 2048)).toBeNull()
     expect(await readBody(post({ "content-length": "999999" }), 2048)).toBeNull()
     expect((await readBody(post(), 8192))?.length).toBe(4096)
+  })
+
+  test("a body that trickles in is given up on after the time limit", async () => {
+    const slow = () =>
+      new Request("http://localhost/x", {
+        method: "POST",
+        body: new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(10)) }),
+        duplex: "half",
+      } as RequestInit)
+    // Without a limit the read waits as long as the sender likes.
+    const pending = await Promise.race([readBody(slow(), 4096), new Promise((r) => setTimeout(() => r("still waiting"), 500))])
+    expect(pending).toBe("still waiting")
+    const started = Date.now()
+    expect(await readBody(slow(), 4096, 300)).toBeNull()
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  test("AVIF files that put the generic brand first are recognised", async () => {
+    const avif = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#cc3333" } }).avif().toBuffer()
+    const mif1 = Buffer.from(avif)
+    mif1.write("mif1", 8, "latin1")
+    expect(sniff(avif)).toBe("avif")
+    expect(sniff(mif1)).toBe("avif")
+    expect((await processImage(mif1)).ok).toBe(true)
+    // Without AVIF among the compatible brands it is not an AVIF file.
+    const other = Buffer.from(mif1)
+    other.write("xxxxxxxxxxxx", 16, "latin1")
+    expect(sniff(other)).toBeNull()
   })
 })
 

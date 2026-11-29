@@ -18,8 +18,8 @@ If we know each other, open a pull request that adds you to `content/friends.jso
 
 1. Fork the repository and create a branch, for example `feat/friend-yourname`.
 2. Add your entry. Use only those seven fields: the build fails on anything else, so no email addresses or chat ids get published.
-3. Links are public `https` addresses, or `null`.
-4. With `"avatar": null` your GitHub picture is shown. For your own image, add a small square file (under 200 KB) to `public/friends/` and set `"avatar": "/friends/yourname.png"`.
+3. Links are public `https` addresses, or `null`. `github` is your profile, `https://github.com/your-username`. Keep `"isGF": false`.
+4. With `"avatar": null` your GitHub picture is shown. For your own image, add a small square PNG, JPEG, GIF or WebP file (under 200 KB, lowercase name) to `public/friends/` and set `"avatar": "/friends/yourname.png"`.
 5. Run `npm ci` and `npm run dev`, open http://localhost:3001/friends and check your card.
 6. Open the pull request against `main`.
 

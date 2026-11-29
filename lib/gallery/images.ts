@@ -21,7 +21,13 @@ export function sniff(b: Uint8Array): Kind | null {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg"
   if ([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return "png"
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp"
-  if (ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))) return "avif"
+  if (ascii(4, 8) !== "ftyp") return null
+  // Some encoders write the generic "mif1" or "msf1" brand first and list AVIF among the compatible brands.
+  const end = Math.min(b.length, ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0, 64)
+  const brands = [ascii(8, 12)]
+  for (let at = 16; at + 4 <= end; at += 4) brands.push(ascii(at, at + 4))
+  const avif = (x: string) => x === "avif" || x === "avis"
+  if (avif(brands[0]) || (["mif1", "msf1"].includes(brands[0]) && brands.slice(1).some(avif))) return "avif"
   return null
 }
 

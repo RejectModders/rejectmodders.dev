@@ -355,17 +355,40 @@ function validate() {
   for (const g of skillGroups) for (const s of g.skills) for (const slug of s.evidence ?? []) {
     if (!getProject(slug)) problems.push(`skill ${s.name} cites unknown project ${slug}`)
   }
-  for (const f of friendsJson as Record<string, unknown>[]) {
+  problems.push(...friendProblems(friendsJson as Record<string, unknown>[]))
+  if (problems.length) throw new Error(`Content problems:\n${problems.join("\n")}`)
+}
+
+/** The partner card and its desktop shortcut are the owner's; a contributor cannot claim them. Change both here on purpose. */
+const PARTNER = { name: "Amanda", website: "https://littlerahbit.com" }
+
+/** Checks for content/friends.json, the file anyone may send a pull request for. */
+export function friendProblems(list: Record<string, unknown>[]): string[] {
+  const problems: string[] = []
+  for (const f of list) {
+    const who = `friend ${String(f.name)}`
     for (const key of Object.keys(f)) {
       if (!["name", "isGF", "github", "twitter", "website", "youtube", "avatar"].includes(key)) {
-        problems.push(`friend ${String(f.name)} has a field that must not be published: ${key}`)
+        problems.push(`${who} has a field that must not be published: ${key}`)
       }
     }
-    const avatar = f.avatar
-    if (typeof avatar === "string" && !avatar.startsWith("/friends/")) {
-      problems.push(`friend ${String(f.name)} avatar must be a file in public/friends`)
+    for (const key of ["github", "twitter", "website", "youtube"]) {
+      const v = f[key]
+      if (v !== null && v !== undefined && (typeof v !== "string" || !v.startsWith("https://") || !URL.canParse(v))) {
+        problems.push(`${who} ${key} must be an https link or null`)
+      }
+    }
+    if (typeof f.github === "string" && !/^https:\/\/github\.com\/[A-Za-z0-9-]+$/.test(f.github)) {
+      problems.push(`${who} github must be https://github.com/<username>`)
+    }
+    if (f.isGF !== false && (f.isGF !== true || f.name !== PARTNER.name || f.website !== PARTNER.website)) {
+      problems.push(`${who} cannot have the partner card`)
+    }
+    if (f.avatar !== null && f.avatar !== undefined && (typeof f.avatar !== "string" || !/^\/friends\/[a-z0-9-]+\.(png|jpg|gif|webp)$/.test(f.avatar))) {
+      problems.push(`${who} avatar must be /friends/<name>.png, .jpg, .gif or .webp`)
     }
   }
-  if (problems.length) throw new Error(`Content problems:\n${problems.join("\n")}`)
+  if (list.filter((f) => f.isGF === true).length > 1) problems.push("only one friend can have the partner card")
+  return problems
 }
 validate()

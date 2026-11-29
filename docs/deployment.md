@@ -40,7 +40,7 @@ ln -sfn "releases/$version" current
 # restart the service, which runs `npm start` inside ./current
 ```
 
-`npm start` listens on port 3001. Both install steps should report no vulnerabilities and no deprecation warnings; stop if they do not.
+`npm start` listens on port 3001 on `127.0.0.1` only, so run the proxy or Cloudflare Tunnel on the same machine; nobody can reach the app around it and send their own address headers. Both install steps should report no vulnerabilities and no deprecation warnings; stop if they do not.
 
 Updating a single checkout in place also works (`git fetch --tags`, `git checkout "$version"`, the same four commands, then restart), but the site may serve errors while it builds.
 

@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test"
 import { randomBytes } from "node:crypto"
+import { request as http } from "node:http"
 import sharp from "sharp"
 import { check } from "./axe"
 import { expect, live, test, win } from "./helpers"
@@ -87,6 +88,41 @@ test("sign in: one answer for every wrong password, growing waits per client, an
   expect((await tryAs({ "cf-connecting-ip": attacker }, PASSWORD)).status()).toBe(429)
   // Someone else's failures never lock the owner out.
   await signIn(request, "198.51.100.10")
+})
+
+/** Sends a POST by hand, without Content-Length, and leaves the body open unless `end` is given. */
+function rawPost(path: string, headers: Record<string, string>, first: string, end?: string) {
+  const url = new URL(path, `http://localhost:${process.env.E2E_PORT ?? 3100}`)
+  return new Promise<{ status: number; req: ReturnType<typeof http> }>((done, fail) => {
+    const req = http(url, { method: "POST", headers: { "transfer-encoding": "chunked", ...headers } }, (res) => {
+      res.resume()
+      done({ status: res.statusCode!, req })
+    })
+    req.on("error", fail)
+    req.write(first)
+    if (end !== undefined) req.end(end)
+  })
+}
+
+test("slow sign in bodies hold no attempt slot, and a good sign in marks the browser as known", async ({ request }) => {
+  // Five senders that never finish their body. Before, four of them blocked sign in for everyone.
+  const slow = Array.from({ length: 5 }, (_, i) => rawPost("/admin/session", { origin: ORIGIN, "cf-connecting-ip": `192.0.2.${100 + i}`, "content-type": "application/json" }, '{"password":"'))
+  await new Promise((r) => setTimeout(r, 300))
+  const res = await request.post("/admin/session", { headers: { origin: ORIGIN, "cf-connecting-ip": "198.51.100.11" }, data: { password: PASSWORD } })
+  expect(res.status()).toBe(200)
+  const device = res.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value).find((v) => v.startsWith("__Host-rjos-device="))
+  for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/", `Max-Age=${90 * 24 * 60 * 60}`]) expect(device).toContain(flag)
+  // The slow senders are cut off after 5 seconds and count as wrong passwords.
+  for (const s of await Promise.all(slow)) expect(s.status).toBe(401)
+})
+
+test("CSP reports: any body, however large or slow, gets the same short answer", async ({ request }) => {
+  const report = [{ type: "csp-violation", body: { documentURL: `${ORIGIN}/about`, effectiveDirective: "img-src", blockedURL: "https://x.example/a.png" } }]
+  expect((await request.post("/api/csp-report", { headers: { "content-type": "application/reports+json" }, data: report })).status()).toBe(204)
+  expect((await request.post("/api/csp-report", { data: "not json" })).status()).toBe(204)
+  // 1 MB sent without a length is cut off at 8 KB, not read in full.
+  const big = await rawPost("/api/csp-report", { "content-type": "application/json" }, "[", "x".repeat(1024 * 1024))
+  expect(big.status).toBe(204)
 })
 
 test("every change needs the session cookie, the site's origin and the CSRF token", async ({ request, playwright }) => {

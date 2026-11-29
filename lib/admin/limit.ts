@@ -1,16 +1,22 @@
 // Sign in limits. Each visitor address gets a few free tries, then has to wait
 // twice as long after every further failure. A ceiling on failures from all
-// addresses together means that even forged addresses (only possible if the
-// server is reachable around Cloudflare) cannot turn into a fast brute force.
+// addresses together means that even forged or rented addresses cannot turn
+// into a fast brute force. Past the ceiling sign in slows down to one attempt
+// every 30 seconds instead of stopping, so nobody can shut the owner out for
+// an hour. Browsers that signed in before (a signed cookie only the server
+// can make) use their own lane with its own keys and ceiling, which strangers
+// cannot fill.
 import { isIP } from "node:net"
 
 export const FREE_TRIES = 5
 export const MAX_WAIT = 15 * 60_000
 export const FORGET_AFTER = 60 * 60_000
 export const GLOBAL_FAILURES = 100
+export const SLOW_EVERY = 30_000
 const GLOBAL_WINDOW = 60 * 60_000
 const MAX_KEYS = 5000
 const MAX_IN_FLIGHT = 4
+const DEVICE = "device:"
 
 interface Entry {
   failures: number
@@ -19,24 +25,29 @@ interface Entry {
 
 export const waitFor = (failures: number) => (failures < FREE_TRIES ? 0 : Math.min(MAX_WAIT, 1000 * 2 ** (failures - FREE_TRIES)))
 
+/** The limiter key for a browser that holds a valid device cookie. */
+export const deviceKey = (key: string) => DEVICE + key
+
 export function createLimiter() {
   const keys = new Map<string, Entry>()
-  const recent: number[] = []
+  const lanes = { open: { recent: [] as number[], slot: 0 }, device: { recent: [] as number[], slot: 0 } }
+  const lane = (key: string) => (key.startsWith(DEVICE) ? lanes.device : lanes.open)
   const busy = new Set<string>()
 
   return {
-    /** Milliseconds to wait before this key may try, 0 when it may try now. */
+    /** Milliseconds to wait before this key may try, 0 when it may try now. Past the ceiling, a 0 uses up the slow slot. */
     wait(key: string, now = Date.now()): number {
-      while (recent.length && recent[0] <= now - GLOBAL_WINDOW) recent.shift()
-      if (busy.has(key) || busy.size >= MAX_IN_FLIGHT) return 1000
-      if (recent.length >= GLOBAL_FAILURES) return recent[0] + GLOBAL_WINDOW - now
+      const l = lane(key)
+      while (l.recent.length && l.recent[0] <= now - GLOBAL_WINDOW) l.recent.shift()
+      if (busy.has(key) || (l === lanes.open && busy.size >= MAX_IN_FLIGHT)) return 1000
       const e = keys.get(key)
-      if (!e) return 0
-      if (now - e.last > FORGET_AFTER) {
-        keys.delete(key)
-        return 0
+      if (e && now - e.last > FORGET_AFTER) keys.delete(key)
+      else if (e && e.last + waitFor(e.failures) > now) return e.last + waitFor(e.failures) - now
+      if (l.recent.length >= GLOBAL_FAILURES) {
+        if (l.slot + SLOW_EVERY > now) return l.slot + SLOW_EVERY - now
+        l.slot = now
       }
-      return Math.max(0, e.last + waitFor(e.failures) - now)
+      return 0
     },
     /** Marks one attempt as running, so parallel requests cannot share a free try. */
     begin(key: string) {
@@ -44,6 +55,7 @@ export function createLimiter() {
       return () => void busy.delete(key)
     },
     fail(key: string, now = Date.now()) {
+      const { recent } = lane(key)
       recent.push(now)
       if (recent.length > GLOBAL_FAILURES) recent.shift()
       const e = keys.get(key) ?? { failures: 0, last: now }

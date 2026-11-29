@@ -1,10 +1,10 @@
 // Owner sign in (POST) and sign out (DELETE).
-import { checkPassword, checkTotp, endSession, MAX_PASSWORD, SESSION_SECONDS, startSession, COOKIE } from "@/lib/admin/auth"
-import { allow, decode, json, notFound, readBody, sameOrigin, securityLog } from "@/lib/admin/guard"
-import { clientKey, limiter } from "@/lib/admin/limit"
+import { checkPassword, checkTotp, COOKIE, DEVICE_COOKIE, DEVICE_SECONDS, deviceToken, endSession, isKnownDevice, MAX_PASSWORD, SESSION_SECONDS, startSession } from "@/lib/admin/auth"
+import { allow, cookieValue, decode, json, notFound, readBody, sameOrigin, securityLog } from "@/lib/admin/guard"
+import { clientKey, deviceKey, limiter } from "@/lib/admin/limit"
 import { adminConfig } from "@/lib/gallery/config"
 
-const cookie = (value: string, maxAge: number) => `${COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`
+const cookie = (name: string, value: string, maxAge: number) => `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`
 
 export async function POST(req: Request) {
   const config = adminConfig()
@@ -13,7 +13,11 @@ export async function POST(req: Request) {
     securityLog("admin.cross-origin", { path: "/admin/session" })
     return json({ error: "Refused." }, 403)
   }
-  const key = clientKey(req.headers, config.ipHeader)
+  // The body is read before an attempt slot is taken, with a time limit, so a
+  // slow sender holds no slot and cannot keep sign in busy for anyone else.
+  const body = await readBody(req, 4096, 5000)
+  const ip = clientKey(req.headers, config.ipHeader)
+  const key = isKnownDevice(config.secret, cookieValue(req, DEVICE_COOKIE)) ? deviceKey(ip) : ip
   const limits = limiter()
   const wait = limits.wait(key)
   if (wait > 0) {
@@ -23,7 +27,6 @@ export async function POST(req: Request) {
   }
   const done = limits.begin(key)
   try {
-    const body = await readBody(req, 4096)
     let password = ""
     let code: unknown
     try {
@@ -45,7 +48,10 @@ export async function POST(req: Request) {
     }
     limits.succeed(key)
     securityLog("admin.signin", { client: key })
-    return json({ ok: true }, 200, { "Set-Cookie": cookie(startSession(config.secret), SESSION_SECONDS) })
+    const headers = new Headers({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" })
+    headers.append("Set-Cookie", cookie(COOKIE, startSession(config.secret), SESSION_SECONDS))
+    headers.append("Set-Cookie", cookie(DEVICE_COOKIE, deviceToken(config.secret), DEVICE_SECONDS))
+    return Response.json({ ok: true }, { headers })
   } finally {
     done()
   }
@@ -56,7 +62,7 @@ export async function DELETE(req: Request) {
   if (ok instanceof Response) return ok
   endSession(ok.nonce)
   securityLog("admin.signout")
-  return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) })
+  return json({ ok: true }, 200, { "Set-Cookie": cookie(COOKIE, "", 0) })
 }
 
 export const GET = notFound

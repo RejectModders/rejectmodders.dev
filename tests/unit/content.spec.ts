@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { expect, test } from "@playwright/test"
 import { contributions } from "../../content/contributions"
 import friendsJson from "../../content/friends.json"
@@ -9,7 +10,7 @@ import { resume } from "../../content/resume"
 import { skillGroups } from "../../content/skills"
 import { timeline } from "../../content/timeline"
 import { ventures } from "../../content/ventures"
-import { apps, desktopLinks, findRoute, routes, walkVfs } from "../../lib/registry"
+import { apps, desktopLinks, findRoute, friendProblems, routes, walkVfs } from "../../lib/registry"
 
 const published = JSON.stringify({ profile, projects, apps, resume, skillGroups, timeline, ventures, hire, contributions, friendsJson })
 
@@ -32,6 +33,48 @@ test("friends never publish email or Discord", () => {
   for (const f of friendsJson as Record<string, unknown>[]) {
     expect(f).not.toHaveProperty("email")
     expect(f).not.toHaveProperty("discord")
+  }
+})
+
+test("friends.json pull requests cannot add unsafe links or claim the partner card", () => {
+  const ok = { name: "Someone", isGF: false, github: "https://github.com/some-one", twitter: null, website: "https://some.one", youtube: null, avatar: null }
+  expect(friendProblems(friendsJson as Record<string, unknown>[])).toEqual([])
+  expect(friendProblems([ok])).toEqual([])
+  const bad: Record<string, unknown>[] = [
+    { ...ok, website: "http://some.one" },
+    { ...ok, website: "javascript:alert(1)" },
+    { ...ok, youtube: "data:text/html,<script>alert(1)</script>" },
+    { ...ok, twitter: "//evil.example" },
+    { ...ok, github: "https://github.com.evil.example/x" },
+    { ...ok, github: "https://github.com/x/y" },
+    { ...ok, isGF: true },
+    { ...ok, isGF: "yes" },
+    { ...ok, name: "Amanda", isGF: true, website: "https://evil.example" },
+    { ...ok, avatar: "/friends/../admin.png" },
+    { ...ok, avatar: "/friends/me.svg" },
+    { ...ok, avatar: "https://evil.example/me.png" },
+  ]
+  for (const f of bad) expect(friendProblems([f]), JSON.stringify(f)).not.toEqual([])
+  // A second partner entry fails even when it copies the real one.
+  const partner = (friendsJson as Record<string, unknown>[]).find((f) => f.isGF === true)!
+  expect(friendProblems([partner, { ...partner }])).toContain("only one friend can have the partner card")
+})
+
+test("friend avatars are small images of the type their name says", () => {
+  // Files from before the 200 KB rule may stay, but never grow.
+  const older: Record<string, number> = { "amanda.png": 2_375_634, "feralhs.gif": 689_335, "weebuhd.gif": 2_759_151 }
+  const magic: Record<string, (b: Buffer) => boolean> = {
+    png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+    gif: (b) => /^GIF8[79]a$/.test(b.toString("latin1", 0, 6)),
+    webp: (b) => b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP",
+  }
+  for (const f of friendsJson as { avatar: string | null }[]) {
+    if (!f.avatar) continue
+    const name = f.avatar.slice("/friends/".length)
+    const bytes = readFileSync(`public/friends/${name}`)
+    expect(bytes.length, name).toBeLessThanOrEqual(older[name] ?? 200 * 1024)
+    expect(magic[name.split(".").pop()!](bytes), `${name} is not the type its name says`).toBe(true)
   }
 })
 

@@ -63,7 +63,21 @@ export const endSession = (nonce: string) => void state().sessions.delete(nonce)
 /** Ends every session, for tests and for a password change without a restart. */
 export const endAllSessions = () => state().sessions.clear()
 
-export const csrfToken = (secret: Buffer, nonce: string) => sign(secret, `csrf.${nonce}`)
+export const DEVICE_COOKIE = "__Host-rjos-device"
+export const DEVICE_SECONDS = 90 * 24 * 60 * 60
+
+/** Given after a good sign in. It grants nothing but a separate sign in limit lane; changing the secret voids every one. */
+export function deviceToken(secret: Buffer, now = Date.now()): string {
+  const expires = now + DEVICE_SECONDS * 1000
+  return `${expires}.${sign(secret, `device.${expires}`)}`
+}
+
+export function isKnownDevice(secret: Buffer, token: string | undefined, now = Date.now()): boolean {
+  const m = /^(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(token ?? "")
+  return !!m && Number(m[1]) > now && safeEqual(m[2], sign(secret, `device.${m[1]}`))
+}
+
+export const csrfToken =(secret: Buffer, nonce: string) => sign(secret, `csrf.${nonce}`)
 
 export function checkCsrf(secret: Buffer, nonce: string, given: string | null): boolean {
   return typeof given === "string" && given.length < 100 && safeEqual(given, csrfToken(secret, nonce))

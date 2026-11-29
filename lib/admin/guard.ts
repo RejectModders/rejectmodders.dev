@@ -35,23 +35,31 @@ export function cookieValue(req: Request, name: string): string | undefined {
 
 /**
  * Reads the body up to `max` bytes and stops there, whatever Content-Length
- * claims, so a large or endless body cannot fill the memory.
+ * claims, so a large or endless body cannot fill the memory. With `ms`, a
+ * body that has not arrived in full by then counts as too large.
  */
-export async function readBody(req: Request, max: number): Promise<Uint8Array | null> {
+export async function readBody(req: Request, max: number, ms = 0): Promise<Uint8Array | null> {
   const stated = Number(req.headers.get("content-length") ?? "0")
   if (stated > max || !req.body) return stated > max ? null : new Uint8Array()
   const reader = req.body.getReader()
+  let late = false
+  const timer = ms ? setTimeout(() => ((late = true), reader.cancel().catch(() => {})), ms) : undefined
   const chunks: Uint8Array[] = []
   let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > max) {
-      await reader.cancel().catch(() => {})
-      return null
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (late) return null
+      if (done) break
+      size += value.byteLength
+      if (size > max) {
+        await reader.cancel().catch(() => {})
+        return null
+      }
+      chunks.push(value)
     }
-    chunks.push(value)
+  } finally {
+    clearTimeout(timer)
   }
   const out = new Uint8Array(size)
   let at = 0
