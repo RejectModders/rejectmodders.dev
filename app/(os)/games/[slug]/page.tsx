@@ -4,6 +4,7 @@ import { games } from "@/content/games"
 import { getGame } from "@/lib/registry"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
+import { Lazy } from "@/os/apps/lazy"
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -25,27 +26,21 @@ export default async function GamePage({ params }: Props) {
   const href = `/games/${g.slug}`
   return (
     <AppWindow href={href}>
-      <article className="doc">
-        <Crumbs href={href} />
-        <header>
-          <span className="kicker">Game</span>
+      <article className="app-page">
+        <header className="app-head">
+          <Crumbs href={href} />
           <h1>{g.name}</h1>
-          <p className="lede">{g.summary}</p>
+          <p>{g.summary}</p>
         </header>
-        <div className="panel game-slot">
-          <p>The playable board loads here. It is being rebuilt for this version of RejectOS.</p>
-        </div>
-        <section aria-labelledby="how">
-          <h2 id="how">How to play</h2>
+        <Lazy name={g.slug} />
+        <details className="app-help">
+          <summary>How to play and controls</summary>
           <p>{g.howToPlay}</p>
-        </section>
-        <section aria-labelledby="controls">
-          <h2 id="controls">Controls</h2>
           <dl className="facts">
             <div><dt>Keyboard</dt><dd>{g.keyboard}</dd></div>
             <div><dt>Touch</dt><dd>{g.touch}</dd></div>
           </dl>
-        </section>
+        </details>
       </article>
     </AppWindow>
   )

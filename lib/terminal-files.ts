@@ -8,6 +8,7 @@ import { resume } from "@/content/resume"
 import { skillGroups } from "@/content/skills"
 import { timeline } from "@/content/timeline"
 import type { ResumeEntry } from "@/content/schema"
+import { WELCOME_NOTES } from "@/os/notes-welcome"
 import { bootLog } from "@/os/shell/boot-log"
 import type { FsNode } from "@/os/term/fs"
 import { commands } from "@/os/term/shell"
@@ -108,17 +109,23 @@ export function terminalFiles(): FsNode {
 
   Object.assign(liam.children!, {
     "music.m3u": file(text("#EXTM3U", `# ${playlist.name}. Play it with: open music`, playlist.href), { owner: "liam", mode: 0o444, href: "/music" }),
-    notes: dir(
-      { "welcome.txt": file(text("Your own notes live in this folder, only in this browser.", "Try: nano ~/notes/todo.txt"), { owner: "liam" }) },
-      { owner: "liam" },
-    ),
+    notes: dir(Object.fromEntries(Object.entries(WELCOME_NOTES).map(([name, body]) => [name, file(body, { owner: "liam" })])), { owner: "liam" }),
     ".bashrc": file(text("# rmsh reads nothing from here. It just looks right.", "export EDITOR=nano"), { owner: "liam", mode: 0o444 }),
     ".plan": file(text(...profile.now), { owner: "liam", mode: 0o444 }),
+    ".arcade": file(
+      text(
+        "A wallpaper is hidden in this machine.", "",
+        "On the desktop, not in here:  up up down down left right left right b a",
+        "Or, if your thumbs are tired, type: arcade",
+      ),
+      { owner: "liam", mode: 0o400 },
+    ),
     ".secret": file(
       text(
         "You found the hidden file.", "",
         "Things worth typing: sl, cowsay, cmatrix, fortune, isitpink pink,",
-        "make coffee, sudo make me a sandwich",
+        "make coffee, sudo make me a sandwich, panic", "",
+        "There is another one: cat ~/.arcade",
       ),
       { owner: "liam", mode: 0o400 },
     ),

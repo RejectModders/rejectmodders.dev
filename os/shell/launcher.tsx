@@ -1,9 +1,12 @@
 "use client"
 
+// The start menu: search at the top, every app and game below it, and the
+// power buttons along the bottom. Ctrl+K opens it too.
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { LauncherEntry } from "@/lib/registry"
-import { Icon } from "../icons"
+import { Icon, type IconName } from "../icons"
 import { useOs, wm } from "../wm/store"
+import { powerItems } from "./power-items"
 
 /** Every query word must match; names beat paths beat keywords. */
 export function score(entry: LauncherEntry, words: string[]) {
@@ -19,6 +22,9 @@ export function score(entry: LauncherEntry, words: string[]) {
   }
   return total - entry.path.length / 100
 }
+
+const byName = (a: LauncherEntry, b: LauncherEntry) => a.name.localeCompare(b.name)
+const POWER_ICONS: IconName[] = ["lock", "moon", "reload", "power"]
 
 export function Launcher({ index }: { index: LauncherEntry[] }) {
   const open = useOs((s) => s.launcher)
@@ -38,27 +44,42 @@ export function Launcher({ index }: { index: LauncherEntry[] }) {
     } else if (!open && d.open) d.close()
   }, [open])
 
-  const results = useMemo(() => {
+  /** The list in groups: search results alone, or everything there is. */
+  const groups = useMemo((): [string, LauncherEntry[]][] => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    if (!words.length) {
-      const running = wins.map((w) => ({ href: w.href, name: w.name, path: w.path, icon: w.icon, kind: "Open window", keywords: "" }))
-      const apps = index.filter((e) => e.kind === "App" && !wins.some((w) => w.href === e.href))
-      return [...running, ...apps]
+    if (words.length) {
+      const found = index
+        .map((e) => ({ e, s: score(e, words) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)
+        .slice(0, 12)
+        .map((x) => x.e)
+      return [["Results", found]]
     }
-    return index
-      .map((e) => ({ e, s: score(e, words) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 12)
-      .map((x) => x.e)
+    const running = wins.map((w) => ({ href: w.href, name: w.name, path: w.path, icon: w.icon, kind: "Open window", keywords: "" }))
+    const all: [string, LauncherEntry[]][] = [
+      ["Open windows", running],
+      ["Apps", index.filter((e) => e.kind === "App").sort(byName)],
+      ["Games", index.filter((e) => e.kind === "Games").sort(byName)],
+    ]
+    return all.filter(([, list]) => list.length)
   }, [query, index, wins])
+  const results = groups.flatMap(([, list]) => list)
+
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" })
+  }, [active, open, listId])
+
+  function leave() {
+    returnTo.current = null
+    // Close first, so the dialog hands focus back before anything else takes it.
+    dialog.current?.close()
+    wm.setLauncher(false)
+  }
 
   function choose(entry: LauncherEntry | undefined) {
     if (!entry) return
-    returnTo.current = null
-    // Close first, so the dialog hands focus back before the window takes it.
-    dialog.current?.close()
-    wm.setLauncher(false)
+    leave()
     wm.go(entry.href)
   }
 
@@ -78,6 +99,9 @@ export function Launcher({ index }: { index: LauncherEntry[] }) {
     else return
     e.preventDefault()
   }
+
+  // Where each group starts in the flat list the arrows walk.
+  const starts = groups.map((_, i) => groups.slice(0, i).reduce((n, [, list]) => n + list.length, 0))
 
   return (
     <dialog
@@ -114,24 +138,43 @@ export function Launcher({ index }: { index: LauncherEntry[] }) {
           />
           <kbd>Esc</kbd>
         </label>
-        <ul id={listId} role="listbox" aria-label="Results" className="launcher-list">
-          {results.map((r, i) => (
-            <li
-              key={`${r.kind}${r.href}`}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onPointerMove={() => setActive(i)}
-              onClick={() => choose(r)}
-            >
-              <Icon name={r.icon} size={18} />
-              <span className="launcher-name">{r.name}</span>
-              <span className="launcher-path">{r.path}</span>
-              <span className="launcher-kind">{r.kind}</span>
-            </li>
+        <div id={listId} role="listbox" aria-label="Results" className="launcher-list">
+          {groups.map(([title, list], g) => (
+            <div key={title} role="group" aria-label={title}>
+              {!query && <p aria-hidden="true">{title}</p>}
+              <ul role="presentation">
+                {list.map((r, n) => {
+                  const i = starts[g] + n
+                  return (
+                    <li key={`${r.kind}${r.href}`} id={`${listId}-${i}`} role="option" aria-selected={i === active} onPointerMove={() => setActive(i)} onClick={() => choose(r)}>
+                      <Icon name={r.icon} size={18} />
+                      <span className="launcher-name">{r.name}</span>
+                      <span className="launcher-path">{r.path}</span>
+                      <span className="launcher-kind">{r.kind}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           ))}
-          {!results.length && <li className="launcher-empty">Nothing matches. Try a project or app name.</li>}
-        </ul>
+          {!results.length && <p className="launcher-empty">Nothing matches. Try a project or app name.</p>}
+        </div>
+        <div className="launcher-foot" role="group" aria-label="Power">
+          {powerItems().map((item, i) => (
+            <button
+              key={item.label}
+              type="button"
+              className="st-btn"
+              onClick={() => {
+                leave()
+                item.onSelect()
+              }}
+            >
+              <Icon name={POWER_ICONS[i]} size={16} />
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
     </dialog>
   )

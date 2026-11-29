@@ -3,7 +3,9 @@
 // One terminal tab: the scrollback, the prompt line typed into it, history
 // search, completion and whichever full screen program is running.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react"
+import { eggs } from "../../eggs"
 import { setPrefs } from "../../prefs"
+import { kill, processes } from "../../processes"
 import { lookup, write, type FsNode } from "../../term/fs"
 import { Shell } from "../../term/shell"
 import type { Host, Line, Program } from "../../term/types"
@@ -66,26 +68,13 @@ export function Session(props: Props) {
     const host: Host = {
       open: (href) => wm.go(href),
       openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
-      processes: () => {
-        const { wins, stack } = getState()
-        return wins.map((w) => ({
-          pid: w.pid,
-          name: w.name,
-          href: w.href,
-          state: w.min ? "min" : w.href === stack.at(-1) ? "front" : "open",
-          seconds: (Date.now() - w.since) / 1000,
-          nodes: document.querySelector(`[data-win="${CSS.escape(w.href)}"]`)?.getElementsByTagName("*").length ?? 0,
-        }))
-      },
-      kill: (pid) => {
-        const found = getState().wins.find((w) => w.pid === pid)
-        if (found) wm.close(found.href)
-        return Boolean(found)
-      },
+      processes,
+      kill,
       theme: (theme) => setPrefs({ theme }),
       look: props.onLook,
       program: setProgram,
-      reboot: () => wm.setRebooting(true),
+      reboot: () => wm.setPower("restart"),
+      egg: (name) => eggs[name](),
       clear: () => setLog([]),
       exit: () => setExited(true),
       columns: () => {

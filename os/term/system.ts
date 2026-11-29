@@ -348,6 +348,7 @@ export const systemCommands: Record<string, Command> = {
       const colour = io.args.join(" ").toLowerCase() || "this"
       const yes = /pink|rose|fuchsia|magenta|salmon|#f(f)?[0-9a-f]?[89a-f]/.test(colour)
       io.out(yes ? span("Yes. Very pink.", "hi") : span(`No, ${colour} is not pink.`, "dim"))
+      if (yes) io.host.egg("pink")
       io.out("The real thing lives at ", span("https://is-it.pink", undefined, "https://is-it.pink"))
       return yes ? 0 : 1
     },
@@ -375,6 +376,22 @@ export const systemCommands: Record<string, Command> = {
         io.out(span(line, "ok"))
       }
       io.out(span("Wake up, visitor.", "dim"))
+    },
+  },
+  panic: {
+    group: "Fun",
+    summary: "do not run this",
+    usage: "panic",
+    details: ["A joke. Nothing is harmed."],
+    run: (io) => io.host.egg("panic"),
+  },
+  arcade: {
+    group: "Fun",
+    summary: "insert a coin",
+    usage: "arcade",
+    run(io) {
+      io.out("Coin accepted. Look at your wallpaper.")
+      io.host.egg("arcade")
     },
   },
   true: { group: "System", summary: "do nothing, successfully", usage: "true", run: () => 0 },

@@ -2,7 +2,7 @@
 
 // A small menu on the native Popover API: top layer, light dismiss and
 // Escape come from the browser; arrow keys, Home and End are handled here.
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react"
 
 export interface MenuItem {
   label: string
@@ -88,4 +88,26 @@ export function Menu({ label, items, at, onClose, returnFocus }: MenuProps) {
       ))}
     </div>
   )
+}
+
+/**
+ * Right click menus. Returns the menu to render and a function for
+ * onContextMenu, which also serves Shift+F10 and the menu key.
+ */
+export function useContextMenu(label: string) {
+  const [state, setState] = useState<{ x: number; y: number; items: MenuItem[]; } | null>(null)
+  const from = useRef<HTMLElement | null>(null)
+  const close = useCallback(() => setState(null), [])
+  const open = useCallback((e: MouseEvent, items: MenuItem[]) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const target = e.currentTarget as HTMLElement
+    from.current = target
+    // A menu opened from the keyboard has no pointer, so it drops from the item.
+    const box = target.getBoundingClientRect()
+    const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom }
+    setState({ ...at, items })
+  }, [])
+  const menu = state && <Menu label={label} items={state.items} at={state} onClose={close} returnFocus={from} />
+  return [menu, open] as const
 }

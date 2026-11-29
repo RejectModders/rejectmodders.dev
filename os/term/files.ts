@@ -200,6 +200,8 @@ export const fileCommands: Record<string, Command> = {
       const { set, rest } = flags(io.args)
       if (rest.some((a) => resolve(io.cwd, a) === "/")) {
         io.out(span("rm: nice try. This system is read only where it matters, and I like it here.", "warn"))
+        // Asking to wipe everything earns a pretend crash, and nothing else.
+        if (set.has("r") || set.has("R")) io.host.egg("panic")
         return 1
       }
       if (!rest.length) return set.has("f") ? 0 : io.fail("missing operand")

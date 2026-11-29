@@ -10,10 +10,11 @@
 // with history.replaceState, which Next's router accepts without fetching.
 import { useSyncExternalStore, type ReactNode } from "react"
 import type { IconName } from "../icons"
-import { STORAGE } from "../storage"
+import { load, PREFIX, save, STORAGE } from "../storage"
 
 export type Mode = "normal" | "max" | "left" | "right"
 export type Layout = "desktop" | "tablet" | "phone"
+export type Power = "on" | "locked" | "asleep" | "restart" | "off" | "panic"
 
 export interface Rect {
   x: number
@@ -51,7 +52,7 @@ interface State {
   layout: Layout
   launcher: boolean
   shortcuts: boolean
-  rebooting: boolean
+  power: Power
   announce: string
 }
 
@@ -67,7 +68,7 @@ const initial: State = {
   layout: "desktop",
   launcher: false,
   shortcuts: false,
-  rebooting: false,
+  power: "on",
   announce: "",
 }
 
@@ -321,8 +322,19 @@ export const wm = {
     set({ shortcuts: open })
   },
 
-  setRebooting(on: boolean) {
-    set({ rebooting: on })
+  setPower(power: Power) {
+    set({ power })
+  },
+
+  closeAll() {
+    state.wins.forEach((w) => wm.close(w.href))
+  },
+
+  /** Show the desktop: every window stays open, out of the way. */
+  minimiseAll() {
+    set({ wins: state.wins.map((w) => ({ ...w, min: true })) })
+    writeUrl("/")
+    announce("Showing the desktop")
   },
 
   /** Restart: close every window and go home. */
@@ -345,28 +357,36 @@ interface SavedWin extends WinMeta {
   mode: Mode
 }
 
+let erasing = false
+
+/** Removes everything RejectOS saved in this browser and starts again. */
+export function eraseEverything() {
+  erasing = true
+  try {
+    for (const store of [localStorage, sessionStorage]) {
+      Object.keys(store).filter((k) => k.startsWith(PREFIX)).forEach((k) => store.removeItem(k))
+    }
+  } catch {
+    // Blocked storage holds nothing to remove.
+  }
+  // A full reload on purpose, so nothing held in memory writes the old state back.
+  history.replaceState(null, "", "/")
+  location.reload()
+}
+
 export function saveLayout() {
-  if (!state.ready || state.layout !== "desktop") return
+  if (erasing || !state.ready || state.layout !== "desktop") return
   const wins: SavedWin[] = state.stack
     .map((h) => find(h))
     .filter((w): w is Win => Boolean(w))
     .map(({ href, app, name, path, docTitle, icon, size, rect, mode }) => ({ href, app, name, path, docTitle, icon, size, rect, mode }))
-  try {
-    localStorage.setItem(STORAGE.layout, JSON.stringify({ v: 1, wins }))
-  } catch {
-    // Storage can be full or blocked; the layout is a convenience.
-  }
+  save(STORAGE.layout, { v: 1, wins })
 }
 
 export function restoreLayout() {
   if (state.layout !== "desktop") return
-  let saved: SavedWin[] = []
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE.layout) ?? "null")
-    if (parsed?.v === 1 && Array.isArray(parsed.wins)) saved = parsed.wins
-  } catch {
-    return
-  }
+  const parsed = load(STORAGE.layout) as { v?: number; wins?: SavedWin[] } | null
+  const saved = parsed?.v === 1 && Array.isArray(parsed.wins) ? parsed.wins : []
   const missing = saved.filter((s) => typeof s.href === "string" && s.href.startsWith("/") && !find(s.href))
   if (!missing.length) return
   const restored: Win[] = missing.map((s) => ({ ...s, node: null, min: true, pid: ++pids, since: Date.now() }))
@@ -374,11 +394,7 @@ export function restoreLayout() {
 }
 
 export function clearLayout() {
-  try {
-    localStorage.removeItem(STORAGE.layout)
-  } catch {
-    // Nothing to clear when storage is blocked.
-  }
+  save(STORAGE.layout, null)
   const keep = topVisible()
   set({ wins: keep ? [keep] : [], stack: keep ? [keep.href] : [] })
 }

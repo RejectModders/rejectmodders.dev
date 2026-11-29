@@ -1,6 +1,6 @@
 // Where the visitor dragged the desktop icons: an offset from each icon's
 // place in the grid, kept in this browser.
-import { STORAGE } from "../storage"
+import { load, save, STORAGE } from "../storage"
 
 type Offsets = Record<string, [number, number]>
 
@@ -8,13 +8,7 @@ export const ICONS = ".icons [data-item]"
 
 const key = (item: Element) => item.querySelector("a")?.getAttribute("href") ?? ""
 
-function read(): Offsets {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE.icons) ?? "{}") ?? {}
-  } catch {
-    return {}
-  }
-}
+const read = () => (load(STORAGE.icons) ?? {}) as Offsets
 
 /** Shifts one icon, kept on screen above the taskbar. Returns what was applied. */
 function shift(item: HTMLElement, x: number, y: number): [number, number] {
@@ -38,12 +32,7 @@ export function moveIcons(group: HTMLElement[], dx: number, dy: number, keep: bo
     const at = shift(item, x + dx, y + dy)
     if (keep) saved[key(item)] = at
   }
-  if (!keep) return
-  try {
-    localStorage.setItem(STORAGE.icons, JSON.stringify(saved))
-  } catch {
-    // Without storage the arrangement lasts until the tab closes.
-  }
+  if (keep) save(STORAGE.icons, saved)
 }
 
 /** Puts every icon where it was last left. */
@@ -56,10 +45,6 @@ export function placeIcons() {
 }
 
 export function resetIcons() {
-  try {
-    localStorage.removeItem(STORAGE.icons)
-  } catch {
-    // Nothing stored.
-  }
+  save(STORAGE.icons, null)
   placeIcons()
 }

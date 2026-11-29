@@ -1,18 +1,31 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
-import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { Activity, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import type { LauncherEntry } from "@/lib/registry"
-import { Menu } from "../menu"
-import { apply, getPrefs, setPrefs } from "../prefs"
+import { watchSecretKeys } from "../eggs"
+import { useContextMenu, type MenuItem } from "../menu"
+import { notify } from "../notify"
+import { wallpaperImage } from "../pictures"
+import { apply, getPrefs, setPrefs, usePrefs } from "../prefs"
+import { openSettings } from "../settings-section"
+import { load, save, STORAGE } from "../storage"
 import { getState, restoreLayout, saveLayout, subscribe, useOs, wm, type Layout } from "../wm/store"
 import { WindowFrame } from "../wm/window-frame"
 import { BootSequence } from "./boot-sequence"
 import { ICONS, moveIcons, placeIcons, resetIcons } from "./icon-positions"
+import { useScreensaver } from "./idle"
 import { Launcher } from "./launcher"
+import { linkItems } from "./link-items"
+import { powerItems } from "./power-items"
 import { isSelectClick, openItems, selectedIn, useSelection } from "./selection"
 import { Shortcuts } from "./shortcuts"
 import { StatusLine } from "./status-line"
+import { Toasts } from "./tray"
+
+// Fetched the first time the machine locks, sleeps or shuts down.
+const PowerScreens = dynamic(() => import("./power-screens"), { ssr: false })
 
 const layoutFor = (w: number): Layout => (w < 768 ? "phone" : w < 1024 ? "tablet" : "desktop")
 
@@ -35,11 +48,25 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
   const wins = useOs((s) => s.wins)
   const stack = useOs((s) => s.stack)
   const announce = useOs((s) => s.announce)
-  const rebooting = useOs((s) => s.rebooting)
+  const power = useOs((s) => s.power)
   const ready = useOs((s) => s.ready)
-  const [desktopMenu, setDesktopMenu] = useState<{ x: number; y: number; chosen: HTMLElement[] } | null>(null)
+  const { wallpaper: paper } = usePrefs()
+  const picture = wallpaperImage.use()
+  const [menu, openMenu] = useContextMenu("Desktop")
   const desktop = useRef<HTMLDivElement>(null)
-  useSelection(desktop, { items: ICONS, ignore: ".win, .status, .dock, .menu, dialog", move: moveIcons })
+  useSelection(desktop, { items: ICONS, ignore: ".win, .status, .dock, .menu, .flyout, .toast, dialog", move: moveIcons })
+  useScreensaver()
+  useEffect(watchSecretKeys, [])
+
+  // Says hello once, after the boot screen has gone.
+  useEffect(() => {
+    if (load(STORAGE.welcomed)) return
+    const id = setTimeout(() => {
+      save(STORAGE.welcomed, true)
+      notify("Welcome to RejectOS", "Open an icon, or press Ctrl+K to find anything.")
+    }, 2200)
+    return () => clearTimeout(id)
+  }, [])
 
   useEffect(() => {
     placeIcons()
@@ -61,7 +88,7 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
     media.addEventListener("change", update)
     wide.addEventListener("change", update)
     wm.setReady()
-    restoreLayout()
+    if (getPrefs().restore === "on") restoreLayout()
     return () => {
       media.removeEventListener("change", update)
       wide.removeEventListener("change", update)
@@ -138,11 +165,39 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
   }, [])
 
   const top = stack.at(-1)
-  const themeItems = (["system", "light", "dark"] as const).map((t) => ({
-    label: `Theme: ${t[0].toUpperCase()}${t.slice(1)}`,
-    checked: getPrefs().theme === t,
-    onSelect: () => setPrefs({ theme: t }),
-  }))
+
+  function desktopItems(e: React.MouseEvent, chosen: HTMLElement[]): MenuItem[] {
+    const { x, y } = { x: e.clientX, y: e.clientY }
+    return [
+      ...(chosen.length
+        ? [
+            { label: "Open selected", hint: "Enter", onSelect: () => openItems(chosen) },
+            {
+              label: "Move selected here",
+              onSelect: () => {
+                // The first selected icon lands under the pointer; the rest keep their places around it.
+                const first = chosen[0].getBoundingClientRect()
+                moveIcons(chosen, x - first.x - first.width / 2, y - first.y - first.height / 2, true)
+              },
+            },
+          ]
+        : []),
+      { label: "Search apps", hint: "Ctrl+K", onSelect: () => wm.setLauncher(true), separatorBefore: chosen.length > 0 },
+      { label: "New note", onSelect: () => wm.go("/notes") },
+      { label: "Show desktop", disabled: !getState().wins.length, onSelect: () => wm.minimiseAll() },
+      ...(["system", "light", "dark"] as const).map((t, i) => ({
+        label: `Theme: ${t[0].toUpperCase()}${t.slice(1)}`,
+        checked: getPrefs().theme === t,
+        onSelect: () => setPrefs({ theme: t }),
+        separatorBefore: i === 0,
+      })),
+      { label: "Change wallpaper", onSelect: () => openSettings("appearance"), separatorBefore: true },
+      { label: "Reset icon positions", onSelect: resetIcons },
+      { label: "Settings", onSelect: () => wm.go("/settings") },
+      { label: "Keyboard shortcuts", hint: "Alt+Shift+S", onSelect: () => wm.setShortcuts(true) },
+      { ...powerItems()[0], separatorBefore: true },
+    ]
+  }
 
   return (
     <div
@@ -150,11 +205,18 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
       className="os"
       tabIndex={-1}
       data-live={ready || undefined}
-      inert={rebooting || undefined}
+      style={paper === "picture" && picture ? ({ "--wall": `url(${picture})` } as CSSProperties) : undefined}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(".win, .status, .dock, .menu, dialog, a")) return
-        e.preventDefault()
-        setDesktopMenu({ x: e.clientX, y: e.clientY, chosen: selectedIn(e.currentTarget, ICONS) })
+        const target = e.target as Element
+        const icon = target.closest<HTMLAnchorElement>(".icons a, .dock a")
+        const chosen = selectedIn(e.currentTarget, ICONS)
+        if (icon) {
+          const item = icon.closest("li")!
+          // A right click on one of several selected icons acts on them all.
+          return openMenu(e, chosen.length > 1 && chosen.includes(item) ? desktopItems(e, chosen) : linkItems(icon))
+        }
+        if (target.closest(".win, .status, .dock, .menu, .flyout, .toast, dialog, a")) return
+        openMenu(e, desktopItems(e, chosen))
       }}
     >
       {wallpaper}
@@ -179,37 +241,13 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
       <StatusLine />
       <Launcher index={index} />
       <Shortcuts />
+      <Toasts />
       <BootSequence version={version} />
+      {power !== "on" && <PowerScreens />}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announce}
       </div>
-      {desktopMenu && (
-        <Menu
-          label="Desktop"
-          at={desktopMenu}
-          onClose={() => setDesktopMenu(null)}
-          items={[
-            ...(desktopMenu.chosen.length
-              ? [
-                  { label: "Open selected", hint: "Enter", onSelect: () => openItems(desktopMenu.chosen) },
-                  {
-                    label: "Move selected here",
-                    onSelect: () => {
-                      // The first selected icon lands under the pointer; the rest keep their places around it.
-                      const first = desktopMenu.chosen[0].getBoundingClientRect()
-                      moveIcons(desktopMenu.chosen, desktopMenu.x - first.x - first.width / 2, desktopMenu.y - first.y - first.height / 2, true)
-                    },
-                  },
-                ]
-              : []),
-            { label: "Search apps", hint: "Ctrl+K", onSelect: () => wm.setLauncher(true), separatorBefore: desktopMenu.chosen.length > 0 },
-            ...themeItems.map((t, i) => ({ ...t, separatorBefore: i === 0 })),
-            { label: "Reset icon positions", onSelect: resetIcons, separatorBefore: true },
-            { label: "Settings", onSelect: () => wm.go("/settings") },
-            { label: "Keyboard shortcuts", hint: "Alt+Shift+S", onSelect: () => wm.setShortcuts(true) },
-          ]}
-        />
-      )}
+      {menu}
     </div>
   )
 }

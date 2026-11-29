@@ -1,61 +1,110 @@
 "use client"
 
+// The taskbar: start button, a button for each window with previews and a
+// right click menu, search, and the tray.
 import { useEffect, useRef, useState } from "react"
 import { Icon, Mark, type IconName } from "../icons"
-import { Menu } from "../menu"
+import { useContextMenu } from "../menu"
+import { useNotices } from "../notify"
 import { setPrefs, usePrefs, type ThemePref } from "../prefs"
-import { clearLayout, getState, useOs, wm } from "../wm/store"
+import { useFlyout } from "../flyout"
+import { formatTime } from "../time"
+import { clearLayout, getState, useOs, wm, type Win } from "../wm/store"
+import { powerItems } from "./power-items"
+import { Preview } from "./preview"
+import { openSettings } from "../settings-section"
+import { NetworkPanel, NoticePanel, VolumePanel, CalendarPanel } from "./tray"
 
 const nextTheme: Record<ThemePref, ThemePref> = { system: "light", light: "dark", dark: "system" }
 const themeIcon: Record<ThemePref, IconName> = { system: "contrast", light: "sun", dark: "moon" }
+const PREVIEW_DELAY = 400
 
-function Clock() {
-  const [now, setNow] = useState("")
+function Clock({ onClick, open }: { onClick: (e: React.MouseEvent<HTMLElement>) => void; open: boolean }) {
+  const { clock, seconds, date } = usePrefs()
+  const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
-    const tick = () => setNow(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
-    tick()
-    const id = setInterval(tick, 15000)
-    return () => clearInterval(id)
-  }, [])
-  return <time className="st-clock">{now}</time>
+    const tick = () => setNow(new Date())
+    const first = setTimeout(tick)
+    const id = setInterval(tick, seconds === "on" ? 1000 : 5000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(id)
+    }
+  }, [seconds])
+  return (
+    <button type="button" className="st-btn st-clock" aria-haspopup="dialog" aria-expanded={open} title="Calendar" onClick={onClick}>
+      <time>{now ? formatTime(now, clock, seconds === "on") : ""}</time>
+      {date === "on" && <span>{now?.toLocaleDateString([], { day: "numeric", month: "short" })}</span>}
+      <span className="sr-only">, open the calendar</span>
+    </button>
+  )
 }
 
-/** Restart plays the boot log when it is turned on in Settings. */
-export function restart() {
-  wm.setRebooting(true)
+function windowItems(w: Win) {
+  const desktop = getState().layout === "desktop"
+  return [
+    { label: w.min ? "Restore" : "Switch to", onSelect: () => wm.focus(w.href) },
+    { label: "Minimise", disabled: w.min, onSelect: () => wm.minimise(w.href) },
+    { label: w.mode === "max" ? "Unmaximise" : "Maximise", disabled: !desktop && w.mode === "normal", onSelect: () => wm.setMode(w.href, "max") },
+    { label: "Close window", onSelect: () => wm.close(w.href), separatorBefore: true },
+    { label: "Close all windows", onSelect: () => wm.closeAll() },
+  ]
 }
 
 export function StatusLine() {
   const wins = useOs((s) => s.wins)
   const stack = useOs((s) => s.stack)
   const prefs = usePrefs()
-  const power = useRef<HTMLButtonElement>(null)
-  const [powerAt, setPowerAt] = useState<{ x: number; y: number } | null>(null)
-  const note = useRef<HTMLButtonElement>(null)
-  const [noteAt, setNoteAt] = useState<{ x: number; y: number } | null>(null)
+  const unread = useNotices().filter((n) => !n.read).length
+  const flyout = useFlyout()
+  const [menu, openMenu] = useContextMenu("Taskbar")
+  const [peek, setPeek] = useState<{ href: string; anchor: HTMLElement } | null>(null)
+  const peekTimer = useRef(0)
   const top = stack.at(-1)
   // A window restored from a saved layout has no player until it is shown.
   const music = wins.find((w) => w.app === "music" && w.node)
   const musicShown = Boolean(music && !music.min && music.href === top)
+  const silent = prefs.sound === "off" || prefs.volume === "0"
 
-  function openMusic() {
-    if (!music) return wm.go("/music")
-    const r = note.current?.getBoundingClientRect()
-    if (r) setNoteAt({ x: r.right - 200, y: r.top - 8 - 2 * 36 })
+  function look(href: string, anchor: HTMLElement) {
+    clearTimeout(peekTimer.current)
+    if (prefs.previews === "off") return
+    peekTimer.current = window.setTimeout(() => setPeek({ href, anchor }), PREVIEW_DELAY)
   }
+  function lookAway() {
+    clearTimeout(peekTimer.current)
+    setPeek(null)
+  }
+  useEffect(() => () => clearTimeout(peekTimer.current), [])
+  const peeked = peek && wins.find((w) => w.href === peek.href)
 
-  function openPower() {
-    const r = power.current?.getBoundingClientRect()
-    if (r) setPowerAt({ x: r.right - 200, y: r.top - 8 - 4 * 36 })
-  }
+  const tray = (name: string, label: string, icon: IconName, more?: React.ReactNode) => (
+    <button type="button" className={`st-btn st-${name}`} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={flyout.open === name} onClick={flyout.toggle(name)}>
+      <Icon name={icon} size={16} />
+      {more}
+    </button>
+  )
 
   return (
-    <footer className="status" aria-label="Status line">
-      <button type="button" className="st-btn st-mark" onClick={() => wm.setLauncher(true)} aria-label="RejectOS menu, search apps">
+    <footer
+      className="status"
+      aria-label="Taskbar"
+      onContextMenu={(e) => {
+        if ((e.target as Element).closest(".st-tab, .flyout")) return
+        openMenu(e, [
+          { label: "Task Manager", onSelect: () => wm.go("/tasks") },
+          { label: "Show desktop", disabled: !wins.length, onSelect: () => wm.minimiseAll() },
+          { label: "Close all windows", disabled: !wins.length, onSelect: () => wm.closeAll() },
+          { label: "Forget saved windows", onSelect: clearLayout },
+          { label: "Taskbar settings", onSelect: () => openSettings("desktop"), separatorBefore: true },
+        ])
+      }}
+    >
+      <button type="button" className="st-btn st-mark" onClick={() => wm.setLauncher(true)} aria-label="RejectOS menu, search apps" aria-haspopup="dialog">
         <Mark size={18} />
         <span className="st-label">RejectOS</span>
       </button>
-      <nav className="st-tabs" aria-label="Open windows">
+      <nav className="st-tabs" aria-label="Open windows" onPointerLeave={lookAway}>
         <ul>
           {wins.map((w, i) => {
             const focused = w.href === top && !w.min
@@ -66,8 +115,19 @@ export function StatusLine() {
                   className="st-tab"
                   aria-current={focused ? "page" : undefined}
                   data-min={w.min || undefined}
-                  title={w.path}
-                  onClick={() => (focused ? wm.minimise(w.href) : wm.focus(w.href))}
+                  onClick={() => {
+                    lookAway()
+                    if (focused) wm.minimise(w.href)
+                    else wm.focus(w.href)
+                  }}
+                  onPointerEnter={(e) => e.pointerType === "mouse" && look(w.href, e.currentTarget)}
+                  onFocus={(e) => e.currentTarget.matches(":focus-visible") && look(w.href, e.currentTarget)}
+                  onBlur={lookAway}
+                  onKeyDown={(e) => e.key === "Escape" && lookAway()}
+                  onContextMenu={(e) => {
+                    lookAway()
+                    openMenu(e, windowItems(w))
+                  }}
                 >
                   <span className="st-num" aria-hidden="true">{i + 1}</span>
                   <span>{w.name}</span>
@@ -85,18 +145,27 @@ export function StatusLine() {
       </button>
       <div className="st-tray">
         <button
-          ref={note}
           type="button"
           className="st-btn st-music"
           data-on={music ? true : undefined}
           aria-label={music ? "Music player is on" : "Open Music"}
           title={music ? "Music player" : "Music"}
           aria-haspopup={music ? "menu" : undefined}
-          aria-expanded={music ? Boolean(noteAt) : undefined}
-          onClick={openMusic}
+          onClick={(e) =>
+            music
+              ? openMenu(e, [
+                  musicShown
+                    ? { label: "Minimise player", onSelect: () => wm.minimise(music.href) }
+                    : { label: "Show player", onSelect: () => wm.focus(music.href) },
+                  { label: "Stop music and close", onSelect: () => wm.close(music.href) },
+                ])
+              : wm.go("/music")
+          }
         >
           <Icon name="music" size={16} />
         </button>
+        {tray("network", "Network (decoration)", "wifi")}
+        {tray("volume", silent ? "RejectOS sounds are off" : `RejectOS volume ${prefs.volume} percent`, silent ? "mute" : "volume")}
         <button
           type="button"
           className="st-btn"
@@ -106,60 +175,27 @@ export function StatusLine() {
         >
           <Icon name={themeIcon[prefs.theme]} size={16} />
         </button>
+        {tray("notices", unread ? `Notifications, ${unread} new` : "Notifications", "bell", unread > 0 && <span className="st-badge" aria-hidden="true">{unread}</span>)}
+        <Clock open={flyout.open === "calendar"} onClick={flyout.toggle("calendar")} />
         <button
-          type="button"
-          className="st-btn"
-          aria-pressed={prefs.motion === "reduce"}
-          aria-label="Reduce motion"
-          title="Reduce motion"
-          onClick={() => setPrefs({ motion: prefs.motion === "reduce" ? "system" : "reduce" })}
-        >
-          <Icon name={prefs.motion === "reduce" ? "play" : "pause"} size={16} />
-        </button>
-        <button type="button" className="st-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => wm.setShortcuts(true)}>
-          <Icon name="keyboard" size={16} />
-        </button>
-        <Clock />
-        <button
-          ref={power}
           type="button"
           className="st-btn"
           aria-label="Power"
+          title="Power"
           aria-haspopup="menu"
-          aria-expanded={Boolean(powerAt)}
-          onClick={openPower}
+          onClick={(e) => openMenu(e, [...powerItems(), { label: "Settings", onSelect: () => wm.go("/settings"), separatorBefore: true }])}
         >
           <Icon name="power" size={16} />
         </button>
       </div>
-      {noteAt && music && (
-        <Menu
-          label="Music"
-          at={noteAt}
-          returnFocus={note}
-          onClose={() => setNoteAt(null)}
-          items={[
-            musicShown
-              ? { label: "Minimise player", onSelect: () => wm.minimise(music.href) }
-              : { label: "Show player", onSelect: () => wm.focus(music.href) },
-            { label: "Stop music and close", onSelect: () => wm.close(music.href) },
-          ]}
-        />
-      )}
-      {powerAt && (
-        <Menu
-          label="Power"
-          at={powerAt}
-          returnFocus={power}
-          onClose={() => setPowerAt(null)}
-          items={[
-            { label: "Restart", onSelect: restart },
-            { label: "Close all windows", onSelect: () => getState().wins.forEach((w) => wm.close(w.href)) },
-            { label: "Forget saved windows", onSelect: clearLayout },
-            { label: "Settings", onSelect: () => wm.go("/settings"), separatorBefore: true },
-          ]}
-        />
-      )}
+      {flyout.render({
+        network: ["Network", <NetworkPanel key="n" />],
+        volume: ["Volume", <VolumePanel key="v" />],
+        notices: ["Notifications", <NoticePanel key="b" onLeave={flyout.close} />],
+        calendar: ["Calendar", <CalendarPanel key="c" onLeave={flyout.close} />],
+      })}
+      {peek && peeked && !flyout.open && <Preview win={peeked} anchor={peek.anchor} />}
+      {menu}
     </footer>
   )
 }

@@ -2,6 +2,8 @@
 // the file system and the terminal all read these records through
 // lib/registry.ts, so a fact is written once.
 
+import type { IconName } from "@/os/icons"
+
 /** Calendar date, YYYY-MM-DD. Used for sitemap lastmod, never build time. */
 export type IsoDate = `${number}-${number}-${number}`
 
@@ -154,8 +156,17 @@ export interface Resume {
   updated: IsoDate
 }
 
+export type GameSlug =
+  | "minesweeper" | "snake" | "tic-tac-toe" | "2048" | "pong" | "memory-match" | "simon-says"
+  | "math-sprint" | "sudoku" | "fifteen" | "lights-out" | "make-24"
+
 export interface Game {
-  slug: string
+  slug: GameSlug
+  /** Name of a pixel icon in os/icons.tsx. */
+  icon: IconName
+  kind: "arcade" | "puzzle"
+  /** Preferred window size on the desktop, in pixels. */
+  size: [number, number]
   name: string
   summary: string
   howToPlay: string

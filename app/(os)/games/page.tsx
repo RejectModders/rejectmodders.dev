@@ -15,7 +15,7 @@ export default function Games() {
         <ul className="cards">
           {games.map((g) => (
             <li key={g.slug} className="card">
-              <div className="card-top"><Icon name={g.slug === "snake" ? "snake" : g.slug === "minesweeper" ? "bomb" : "gamepad"} size={20} /></div>
+              <div className="card-top"><Icon name={g.icon} size={20} /><span className="chip">{g.kind === "arcade" ? "Arcade" : "Puzzle"}</span></div>
               <h3><Link href={`/games/${g.slug}`} className="card-link">{g.name}</Link></h3>
               <p>{g.summary}</p>
             </li>

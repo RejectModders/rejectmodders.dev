@@ -5,6 +5,7 @@
 // space draws a rectangle. Touch and keyboard keep ordinary link behaviour,
 // and every item stays a real link.
 import { useEffect, type RefObject } from "react"
+import { getPrefs } from "../prefs"
 import { getState, wm } from "../wm/store"
 
 let pressedWith = ""
@@ -14,7 +15,9 @@ const mouse = () => pressedWith === "mouse" && getState().layout !== "phone"
 
 /** A first mouse click on an item selects it, so nothing else should treat it as opening. */
 export const isSelectClick = (e: MouseEvent) =>
-  mouse() && e.detail === 1 && Boolean((e.target as Element).closest?.("[data-item]"))
+  // Settings can make one click open, as on a phone. Ctrl and Shift still select.
+  mouse() && e.detail === 1 && (getPrefs().open === "double" || e.ctrlKey || e.metaKey || e.shiftKey) &&
+  Boolean((e.target as Element).closest?.("[data-item]"))
 
 export const selectedIn = (area: ParentNode, items: string) => [...area.querySelectorAll<HTMLElement>(`${items}[data-selected]`)]
 

@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test"
+import { evaluate, format } from "../../os/calc"
+import { floodFill } from "../../os/flood-fill"
+import { freeName, nameProblem, notes } from "../../os/notes"
+import { isPng } from "../../os/pictures"
+import { addMonths, elapsed, monthGrid } from "../../os/time"
+import { deleteNote, restore, trash } from "../../os/trash"
+
+test("the calculator follows precedence, brackets and percent, and never runs code", () => {
+  const show = (sum: string) => {
+    const value = evaluate(sum)
+    return value === null ? null : format(value)
+  }
+  expect(show("2+3×4")).toBe("14")
+  expect(show("12×(3+4)")).toBe("84")
+  expect(show("(2+3")).toBe("5")
+  expect(show("0.1+0.2")).toBe("0.3")
+  expect(show("-5--2")).toBe("-3")
+  expect(show("200×15%")).toBe("30")
+  expect(show("7÷2")).toBe("3.5")
+  for (const bad of ["", "1÷0", "2+", "1.2.3", "(1+2)3", "alert(1)", "process.exit()", "(".repeat(500)]) expect(show(bad), bad).toBeNull()
+})
+
+test("calendar months, month steps and stopwatch times", () => {
+  const november = monthGrid(2026, 10)
+  expect(november).toHaveLength(42)
+  expect([november[0].getDay(), november[0].getDate()]).toEqual([0, 1])
+  expect(monthGrid(2027, 0)[0].getDate()).toBe(27)
+  expect(addMonths(new Date(2027, 0, 31), 1).getDate()).toBe(28)
+  expect(addMonths(new Date(2026, 11, 15), 1).getFullYear()).toBe(2027)
+  expect(elapsed(0, true)).toBe("00:00.0")
+  expect(elapsed(3_723_450, true)).toBe("1:02:03.4")
+})
+
+test("the paint bucket stops at a line", () => {
+  // Five pixels in a row: white, white, black, white, white.
+  const pixels = new Uint8ClampedArray([255, 255, 255, 255, 250, 250, 250, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255])
+  floodFill(pixels, 5, 1, 0, 0, [200, 0, 0])
+  expect([0, 1, 2, 3, 4].map((i) => pixels[i * 4])).toEqual([200, 200, 0, 255, 255])
+})
+
+test("note names are kept apart and kept safe", () => {
+  expect(freeName({ "a.txt": "" }, "a.txt")).toBe("a-2.txt")
+  expect(freeName({ a: "", "a-2": "" }, "a")).toBe("a-3")
+  for (const bad of ["", "a/b", "..", "__proto__", "x".repeat(61)]) expect(nameProblem(bad), bad).toBeTruthy()
+  expect(nameProblem("shopping list.txt")).toBeNull()
+})
+
+test("a deleted note waits in the trash and comes back", () => {
+  expect(trash.get().map((t) => t.name)).toEqual(["do-not-open.txt"])
+  notes.set({ "a.txt": "one" })
+  deleteNote("a.txt")
+  deleteNote("missing")
+  expect(notes.get()).toEqual({})
+  expect(trash.get()).toHaveLength(2)
+  notes.set({ "a.txt": "newer" })
+  expect(restore(trash.get()[0].id)).toBeNull()
+  expect(notes.get()).toEqual({ "a.txt": "newer", "a-2.txt": "one" })
+  expect(trash.get()).toHaveLength(1)
+})
+
+test("only PNG data is accepted as a picture", () => {
+  expect(isPng("data:image/png;base64,iVBORw0KGgo=")).toBe(true)
+  for (const bad of ["https://example.com/a.png", "data:image/svg+xml;base64,PHN2Zz4=", 'data:image/png;base64,x");background:url(//a', null]) expect(isPng(bad)).toBe(false)
+})

@@ -1,17 +1,9 @@
-import { Header } from "@/components/content"
+import { AppPage } from "@/components/app-page"
 import { pageMetadata } from "@/lib/seo"
-import { AppWindow } from "@/os/app-window"
-import { Settings } from "@/os/apps/settings"
+import { OS_VERSION } from "@/lib/site"
 
 export const metadata = pageMetadata("/settings")
 
 export default function SettingsPage() {
-  return (
-    <AppWindow href="/settings">
-      <article className="doc">
-        <Header kicker="preferences" title="Settings" lede="Everything here is saved in this browser only." />
-        <Settings />
-      </article>
-    </AppWindow>
-  )
+  return <AppPage href="/settings" app="settings" version={OS_VERSION} />
 }

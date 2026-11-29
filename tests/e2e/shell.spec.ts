@@ -114,14 +114,14 @@ base.describe("boot screen", () => {
 
   base("follows the Settings choice", async ({ page }) => {
     await page.goto("/settings")
-    await expect(page.locator(".os[data-live]")).toBeAttached()
+    await page.getByRole("tab", { name: "Motion and power" }).click()
     await page.getByLabel("Every visit").check()
     await page.goto("/")
     await expect(page.locator(".boot")).toBeVisible()
     await page.reload()
     await expect(page.locator(".boot")).toBeVisible()
     await page.goto("/settings")
-    await expect(page.locator(".os[data-live]")).toBeAttached()
+    await page.getByRole("tab", { name: "Motion and power" }).click()
     await page.getByLabel("Off", { exact: true }).check()
     await page.evaluate(() => sessionStorage.clear())
     await page.goto("/")

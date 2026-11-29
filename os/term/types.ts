@@ -40,6 +40,8 @@ export interface Host {
   look(change: { size?: number; scheme?: string }): { size: number; scheme: string }
   program(program: Program): void
   reboot(): void
+  /** Sets off one of the hidden things. */
+  egg(name: "arcade" | "pink" | "panic"): void
   clear(): void
   exit(): void
   /** Width of the terminal in characters. */

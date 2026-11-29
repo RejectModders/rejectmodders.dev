@@ -19,7 +19,8 @@ export const friends: Friend[] = friendsJson
 export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
   | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
-  | "settings" | "system" | "security" | "games" | "music" | "browser" | "not-found"
+  | "settings" | "system" | "security" | "games" | "music" | "browser" | "calculator" | "notes" | "paint"
+  | "pictures" | "clock" | "tasks" | "trash" | "not-found"
 
 export interface RouteEntry {
   href: string
@@ -120,7 +121,7 @@ export const apps: AppDef[] = [
   },
   {
     href: "/games", app: "games", name: "Games", path: "~/games", icon: "gamepad", desktop: true, index: true,
-    title: "Games", description: "Seven small games built into RejectOS: Minesweeper, Snake, Tic-Tac-Toe, 2048, Pong, Memory Match and Simon Says.",
+    title: "Games", description: `${games.length} small games built into RejectOS, from Minesweeper, Snake and Pong to Sudoku, Math Sprint and Make 24.`,
     updated: latest(games.map((g) => g.updated)), keywords: ["play", "fun"],
   },
   {
@@ -139,14 +140,49 @@ export const apps: AppDef[] = [
     updated: SITE_UPDATED, keywords: ["shell", "console", "cli", "command"],
   },
   {
+    href: "/notes", app: "notes", name: "Notes", path: "~/notes", icon: "note", desktop: true, index: false, size: [760, 560],
+    title: "Notes", description: "A note taking app. Notes are kept only in your browser and the terminal sees them as files in ~/notes.",
+    updated: SITE_UPDATED, keywords: ["text", "editor", "write", "memo"],
+  },
+  {
+    href: "/calculator", app: "calculator", name: "Calculator", path: "~/calculator", icon: "calculator", desktop: false, index: false, size: [380, 660],
+    title: "Calculator", description: "A calculator with brackets, percentages, keyboard input and a history of your answers.",
+    updated: SITE_UPDATED, keywords: ["sum", "maths", "math"],
+  },
+  {
+    href: "/paint", app: "paint", name: "Paint", path: "~/paint", icon: "brush", desktop: true, index: false, size: [920, 700],
+    title: "Paint", description: "A small drawing app with a pencil, shapes, a fill bucket and undo. It works with a mouse, a finger or the keyboard.",
+    updated: SITE_UPDATED, keywords: ["draw", "art", "sketch", "canvas"],
+  },
+  {
+    href: "/pictures", app: "pictures", name: "Pictures", path: "~/pictures", icon: "image", desktop: false, index: false, size: [780, 600],
+    title: "Pictures", description: "The drawings you saved, in an image viewer that can set one as your wallpaper.",
+    updated: SITE_UPDATED, keywords: ["images", "viewer", "wallpaper", "drawings"],
+  },
+  {
+    href: "/clock", app: "clock", name: "Clock", path: "~/clock", icon: "clock", desktop: false, index: false, size: [520, 700],
+    title: "Clock and Calendar", description: "A clock with a few time zones, a month calendar, a stopwatch and a countdown timer.",
+    updated: SITE_UPDATED, keywords: ["time", "calendar", "date", "timer", "stopwatch", "alarm"],
+  },
+  {
+    href: "/tasks", app: "tasks", name: "Task Manager", path: "~/tasks", icon: "pulse", desktop: false, index: false, size: [660, 540],
+    title: "Task Manager", description: "The windows that are open right now, as processes you can switch to, minimise or end.",
+    updated: SITE_UPDATED, keywords: ["processes", "monitor", "top", "system", "kill"],
+  },
+  {
+    href: "/trash", app: "trash", name: "Trash", path: "~/trash", icon: "trash", desktop: true, index: false, size: [700, 500],
+    title: "Trash", description: "Deleted notes and pictures, waiting to be restored or emptied for good.",
+    updated: SITE_UPDATED, keywords: ["bin", "deleted", "restore", "recycle"],
+  },
+  {
     href: "/security", app: "security", name: "Posture", path: "~/security", icon: "shield", desktop: false, index: true,
     title: "Security posture", description: "How this site protects its visitors: every security header and the content security policy, explained line by line.",
     updated: SITE_UPDATED, keywords: ["headers", "csp", "security.txt", "disclosure"],
   },
   {
-    href: "/system", app: "system", name: "About RejectOS", path: "/etc/os-release", icon: "info", desktop: false, index: true,
-    title: "About RejectOS", description: "RejectOS version, build, changelog and credits for the icons and fonts it uses.",
-    updated: SITE_UPDATED, keywords: ["version", "credits", "changelog", "os"],
+    href: "/system", app: "system", name: "About this computer", path: "/etc/os-release", icon: "computer", desktop: false, index: true,
+    title: "About this computer", description: "About RejectOS: its version, what this computer really is, the release notes and credits for the icons and fonts.",
+    updated: SITE_UPDATED, keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
   },
   {
     href: "/settings", app: "settings", name: "Settings", path: "~/settings", icon: "sliders", desktop: true, index: false,
@@ -178,7 +214,7 @@ const ventureRoutes: RouteEntry[] = ventures.map((v) => ({
 }))
 
 const gameRoutes: RouteEntry[] = games.map((g) => ({
-  href: `/games/${g.slug}`, app: "games", name: g.name, path: `~/games/${g.slug}`, icon: "gamepad",
+  href: `/games/${g.slug}`, app: "games", name: g.name, path: `~/games/${g.slug}`, icon: g.icon, size: g.size,
   title: g.name, description: `${g.summary} Play ${g.name} in RejectOS with keyboard or touch.`, index: true,
   updated: g.updated, parent: "/games",
 }))
@@ -229,7 +265,7 @@ export const vfs: VfsNode = place(
       ]),
     ]),
     dir("etc", [file("os-release", "/system"), file("security", "/security")]),
-    dir("bin", [file("browser", "/browser"), file("music", "/music"), file("settings", "/settings"), file("terminal", "/terminal")]),
+    dir("bin", ["browser", "calculator", "clock", "music", "notes", "paint", "pictures", "settings", "tasks", "terminal", "trash"].map((name) => file(name, `/${name}`))),
     file("CREDITS", "/system"),
   ]),
   "",

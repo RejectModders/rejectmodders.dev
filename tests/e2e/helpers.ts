@@ -13,6 +13,8 @@ export const test = base.extend<{ errors: string[] }>({
     await page.addInitScript(() => {
       try {
         sessionStorage.setItem("rejectos:v1:booted", "1")
+        // And has been welcomed, so no passing notice sits over the page.
+        localStorage.setItem("rejectos:v1:welcomed", "true")
       } catch {
         // Private mode: the boot screen tests cover this path.
       }

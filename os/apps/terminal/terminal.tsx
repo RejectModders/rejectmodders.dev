@@ -3,11 +3,11 @@
 // The terminal window: tabs, appearance settings and one session per tab, all
 // sharing the same disk. The server rendered transcript shows until the
 // shell is live.
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Icon } from "../../icons"
 import { Menu } from "../../menu"
-import { readNotes, writeNotes, type Notes } from "../../notes"
-import { STORAGE } from "../../storage"
+import { notes as savedNotes, type Notes } from "../../notes"
+import { load, save, STORAGE } from "../../storage"
 import { HOME, lookup, type FsNode } from "../../term/fs"
 import { useOs, wm } from "../../wm/store"
 import { Session, type Look } from "./session"
@@ -15,15 +15,7 @@ import { Session, type Look } from "./session"
 const SCHEMES = ["signal", "amber", "green", "paper"]
 const NOTES = `${HOME}/notes`
 
-function readLook(): Look {
-  const look: Look = { size: 14, scheme: "signal" }
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE.terminal) ?? "null")
-    return apply(look, saved ?? {})
-  } catch {
-    return look
-  }
-}
+const readLook = () => apply({ size: 14, scheme: "signal" }, (load(STORAGE.terminal) ?? {}) as Partial<Look>)
 
 function apply(look: Look, change: Partial<Look>): Look {
   return {
@@ -35,16 +27,19 @@ function apply(look: Look, change: Partial<Look>): Look {
 const notesIn = (root: FsNode): Notes =>
   Object.fromEntries(Object.entries(lookup(root, NOTES).node?.children ?? {}).flatMap(([name, n]) => (n.children ? [] : [[name, n.text ?? ""]])))
 
+/** Replaces what ~/notes holds with the saved notes. */
+function fill(root: FsNode) {
+  const home = lookup(root, HOME).node!.children!
+  const folder = (home.notes ??= { children: {}, owner: "liam", mode: 0o755, mtime: home["about.md"].mtime })
+  folder.children = Object.fromEntries(
+    Object.entries(savedNotes.get()).map(([name, text]) => [name, folder.children?.[name]?.text === text ? folder.children[name] : { text, owner: "liam" as const, mode: 0o644, mtime: new Date().toISOString() }]),
+  )
+}
+
 /** The disk for this window: the site's files with the visitor's own notes. */
 function mount(files: FsNode) {
   const root = structuredClone(files)
-  const saved = readNotes()
-  const folder = lookup(root, NOTES).node
-  if (saved && folder) {
-    folder.children = Object.fromEntries(
-      Object.entries(saved).map(([name, text]) => [name, { text, owner: "liam" as const, mode: 0o644, mtime: folder.mtime }]),
-    )
-  }
+  fill(root)
   return root
 }
 
@@ -62,11 +57,7 @@ function Emulator({ files, version }: { files: FsNode; version: string }) {
   function change(patch: Partial<Look>) {
     current.current = apply(current.current, patch)
     setLook(current.current)
-    try {
-      localStorage.setItem(STORAGE.terminal, JSON.stringify(current.current))
-    } catch {
-      // Without storage the look lasts until the tab closes.
-    }
+    save(STORAGE.terminal, current.current)
     return current.current
   }
 
@@ -75,8 +66,19 @@ function Emulator({ files, version }: { files: FsNode; version: string }) {
     const text = JSON.stringify(now)
     if (text === notes.current) return
     notes.current = text
-    writeNotes(now)
+    savedNotes.set(now)
   }
+
+  // The Notes app and the Trash change the same notes while a terminal is open.
+  useEffect(() => {
+    const sync = () => {
+      if (JSON.stringify(savedNotes.get()) === notes.current) return
+      fill(root)
+      notes.current = JSON.stringify(notesIn(root))
+    }
+    sync()
+    return savedNotes.subscribe(sync)
+  }, [root])
 
   function addTab() {
     const id = next.current++

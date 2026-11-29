@@ -5,6 +5,7 @@ import type { Host, Program } from "../../os/term/types"
 
 function boot() {
   const opened: string[] = []
+  const eggs: string[] = []
   const programs: Program[] = []
   const host: Host = {
     open: (href) => opened.push(href),
@@ -15,6 +16,7 @@ function boot() {
     look: () => ({ size: 14, scheme: "signal" }),
     program: (p) => programs.push(p),
     reboot: () => {},
+    egg: (name) => eggs.push(name),
     clear: () => {},
     exit: () => {},
     columns: () => 80,
@@ -23,7 +25,7 @@ function boot() {
   }
   const shell = new Shell(terminalFiles(), host, "2.0.0")
   const run = (line: string) => shell.run(line).map((l) => l.map((s) => s.t).join("")).join("\n")
-  return { shell, run, opened, programs }
+  return { shell, run, opened, programs, eggs }
 }
 
 test("moves around and lists with real looking permissions", () => {
@@ -109,4 +111,16 @@ test("every command has a summary and a usage line", () => {
   expect(run("help")).toContain("grep")
   expect(run("man man | cat")).toContain("SYNOPSIS")
   expect(run("which ls snake")).toContain("/usr/games/snake")
+})
+
+test("the hidden things are only ever pretend", () => {
+  const { run, eggs } = boot()
+  expect(run("rm /")).toContain("nice try")
+  expect(eggs).toEqual([])
+  expect(run("rm -rf /")).toContain("nice try")
+  expect(run("ls")).toContain("about.md")
+  run("panic; arcade; isitpink pink; isitpink blue")
+  expect(eggs).toEqual(["panic", "panic", "arcade", "pink"])
+  expect(run("cat ~/.arcade")).toContain("up up down down")
+  expect(run("calculator; open paint; ls /bin")).toContain("tasks")
 })

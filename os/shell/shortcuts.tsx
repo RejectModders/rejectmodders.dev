@@ -14,7 +14,8 @@ export const SHORTCUTS: [string, string][] = [
   ["Shift+F10", "Context menu on the desktop or a title bar"],
   ["Enter", "Open the selected icons or files"],
   ["Ctrl+Arrows", "Move the selected desktop icons"],
-  ["Escape", "Clear the selection"],
+  ["Escape", "Clear the selection, close a menu or leave the lock screen"],
+  ["F2 / Delete", "Rename a note, or move it to the Trash"],
 ]
 
 export function Shortcuts() {

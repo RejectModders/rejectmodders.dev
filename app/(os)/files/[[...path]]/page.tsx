@@ -4,13 +4,23 @@ import { walkVfs } from "@/lib/registry"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 import { Selectable } from "@/os/apps/selectable"
-import { Icon } from "@/os/icons"
+import { Icon, type IconName } from "@/os/icons"
 
 type Props = { params: Promise<{ path?: string[] }> }
 
 export const dynamicParams = false
 
 const folders = () => walkVfs().filter((n) => n.children)
+
+const PLACES: [string, string, IconName][] = [
+  ["Computer", "/files", "computer"],
+  ["Home", "/files/home/liam", "home"],
+  ["Projects", "/files/home/liam/projects", "code"],
+  ["Games", "/files/home/liam/games", "gamepad"],
+  ["Notes", "/notes", "note"],
+  ["Pictures", "/pictures", "image"],
+  ["Trash", "/trash", "trash"],
+]
 const hrefOf = (path?: string[]) => (path?.length ? `/files/${path.join("/")}` : "/files")
 
 export function generateStaticParams() {
@@ -31,6 +41,19 @@ export default async function Files({ params }: Props) {
   return (
     <AppWindow href={href}>
       <article className="doc doc-wide files">
+        <nav className="places" aria-label="Places">
+          <ul>
+            {PLACES.map(([name, to, icon]) => (
+              <li key={to}>
+                <Link href={to} prefetch={false} aria-current={to === href ? "page" : undefined}>
+                  <Icon name={icon} size={14} />
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="files-main">
         <span className="kicker">Files</span>
         <h1 className="code" style={{ fontSize: 24 }}>{dir.path}</h1>
         <Selectable>
@@ -61,6 +84,7 @@ export default async function Files({ params }: Props) {
           </table>
         </div>
         </Selectable>
+        </div>
       </article>
     </AppWindow>
   )
