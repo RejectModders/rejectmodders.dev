@@ -5,7 +5,7 @@ test.describe("phone shell", () => {
     void errors
     await page.goto("/")
     await live(page)
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Liam")
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Liam Henry")
     await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
     await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Skills" })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -49,10 +49,43 @@ test.describe("phone shell", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Liam")
   })
 
+  test("the terminal has a key row for Tab, arrows and Ctrl", async ({ page, errors }) => {
+    void errors
+    await page.goto("/terminal")
+    await live(page)
+    const frame = win(page, "/terminal")
+    const input = frame.locator(".t-input textarea")
+    const keys = frame.getByRole("toolbar", { name: "Terminal keys" })
+    await input.fill("cat ab")
+    await keys.getByRole("button", { name: "Tab" }).tap()
+    await expect(input).toHaveValue("cat about.md ")
+    await input.press("Enter")
+    await keys.getByRole("button", { name: "Up" }).tap()
+    await expect(input).toHaveValue("cat about.md ")
+    await keys.getByRole("button", { name: "Ctrl" }).tap()
+    await input.pressSequentially("c")
+    await expect(frame.getByRole("log")).toContainText("cat about.md ^C")
+  })
+
+  test("music keeps playing after Back", async ({ page, errors }) => {
+    void errors
+    await page.route("https://open.spotify.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><p>player</p>" }))
+    await page.goto("/")
+    await live(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Music", exact: true }).tap()
+    const frame = page.locator("iframe.player-frame")
+    await expect(frame).toBeVisible()
+    await frame.evaluate((el) => (el.dataset.same = "yes"))
+    await win(page, "/music").getByRole("button", { name: "Back" }).tap()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(frame).toBeHidden()
+    await expect(frame).toHaveAttribute("data-same", "yes")
+  })
+
   test("nothing scrolls sideways at 320 px", async ({ page, errors }) => {
     void errors
     await page.setViewportSize({ width: 320, height: 568 })
-    for (const path of ["/", "/projects/vulnradar", "/skills", "/security"]) {
+    for (const path of ["/", "/projects/vulnradar", "/skills", "/security", "/resume", "/music", "/terminal", "/browser", "/friends", "/contact"]) {
       await page.goto(path)
       await live(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true)

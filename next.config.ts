@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // The preview tunnels used during development.
   allowedDevOrigins: ["sandbox.rejectmodders.dev", "sandbox.vulnradar.dev"],
+  // With the saved cache, a restarted `next dev` can reload the page forever
+  // ("HMR hash mismatch" on 16.4.6). Start each run clean instead.
+  experimental: { turbopackFileSystemCacheForDev: false },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders(dev).map(({ key, value }) => ({ key, value })) },

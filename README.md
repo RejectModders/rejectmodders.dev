@@ -19,10 +19,12 @@ Node 22 or newer.
 
 | Path | What |
 |---|---|
-| `content/` | Every fact on the site: profile, projects, ventures, skills, timeline, games, friends |
+| `content/` | Every fact on the site: profile, projects, ventures, skills, timeline, resume, games, friends |
 | `lib/registry.ts` | Routes, titles, descriptions, the launcher index and the file system, derived from `content/` |
 | `app/(os)/` | One folder per app; each page renders its content inside a window |
-| `os/` | The shell: window manager, status line, launcher, phone home screen, settings |
+| `os/` | The shell: window manager, status line, launcher, desktop selection, phone home screen, settings |
+| `os/term/` | The terminal's shell: file system, parser and commands, with no browser code, so it is tested directly |
+| `os/apps/` | The interactive parts of apps: terminal, browser, music player, settings |
 | `tests/` | Playwright: `unit/` for content rules, `e2e/` for the desktop and phone shells |
 
 ## Adding yourself to the friends list

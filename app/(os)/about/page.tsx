@@ -1,6 +1,7 @@
 import Link from "next/link"
-import { Ext, Go, Header } from "@/components/content"
+import { Go, Header, Socials } from "@/components/content"
 import { profile } from "@/content/profile"
+import { resume } from "@/content/resume"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
@@ -15,7 +16,7 @@ export default function About() {
           <div><dt>Name</dt><dd>{profile.name}</dd></div>
           <div><dt>Online</dt><dd>{profile.alternateName}</dd></div>
           <div><dt>Based in</dt><dd>{profile.location.display}</dd></div>
-          <div><dt>Coding since</dt><dd>{profile.startedCoding}</dd></div>
+          <div><dt>Open to</dt><dd>IT, web, support and operations</dd></div>
         </dl>
         {profile.bio.map((p) => (
           <p key={p}>{p}</p>
@@ -56,14 +57,26 @@ export default function About() {
           </p>
         </section>
 
+        <section aria-labelledby="education">
+          <h2 id="education">Education and certificates</h2>
+          <ul className="bullets">
+            {resume.education.map((e) => (
+              <li key={e.title}>
+                <strong>{e.title}</strong>{e.org && `, ${e.org}`}, {e.period}
+              </li>
+            ))}
+            {resume.certifications.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </section>
+
         <section aria-labelledby="elsewhere">
           <h2 id="elsewhere">Elsewhere</h2>
-          <ul className="links">
-            <li><Ext href={profile.links.github} className="btn">GitHub</Ext></li>
-            <li><Ext href={profile.links.discord} className="btn">Discord</Ext></li>
-            <li><Ext href={profile.links.wakatime} className="btn">WakaTime</Ext></li>
-            <li><Link href="/contact" className="btn btn-primary">Contact</Link></li>
-          </ul>
+          <Socials />
+          <p style={{ marginTop: 16 }}>
+            <Link href="/contact" className="btn btn-primary">Contact</Link>
+          </p>
         </section>
       </article>
     </AppWindow>

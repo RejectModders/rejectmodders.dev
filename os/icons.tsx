@@ -45,6 +45,11 @@ const paths = {
   pause: "M7 5h3v14H7zm7 0h3v14h-3z",
   play: "M8 5h2v14H8zm2 2h2v10h-2zm2 2h2v6h-2zm2 2h2v2h-2z",
   document: "M5 2h14v2H5zM3 4h2v16H3zm16 0h2v16h-2zM5 20h14v2H5zM7 7h10v2H7zm0 4h10v2H7zm0 4h6v2H7z",
+  music: "M8 4h12v2H8zM8 6h2v12H8zm10 0h2v10h-2zM4 16h4v4H4zm10-2h4v4h-4z",
+  heart: "M5 4h4v2H5zm10 0h4v2h-4zM3 6h2v2H3zm6 0h2v2H9zm4 0h2v2h-2zm6 0h2v2h-2zM11 8h2v2h-2zM1 8h2v4H1zm20 0h2v4h-2zM3 12h2v2H3zm16 0h2v2h-2zM5 14h2v2H5zm12 0h2v2h-2zM7 16h2v2H7zm8 0h2v2h-2zM9 18h2v2H9zm4 0h2v2h-2zm-2 2h2v2h-2z",
+  server: "M4 3h16v2H4zM2 5h2v4H2zm18 0h2v4h-2zM4 9h16v2H4zm0 4h16v2H4zM2 15h2v4H2zm18 0h2v4h-2zM4 19h16v2H4zM6 6h2v2H6zm0 10h2v2H6z",
+  globe: "M8 2h8v2H8zM6 4h2v2H6zm10 0h2v2h-2zM4 6h2v2H4zm14 0h2v2h-2zM2 8h2v8H2zm18 0h2v8h-2zM4 16h2v2H4zm14 0h2v2h-2zM6 18h2v2H6zm10 0h2v2h-2zM8 20h8v2H8zM4 11h16v2H4zm7-7h2v2h-2zM9 6h2v5H9zm4 0h2v5h-2zM9 13h2v5H9zm4 0h2v5h-2zm-2 5h2v2h-2z",
+  "chevron-right": "M14 11h2v2h-2zm-2-2h2v2h-2zm0 4h2v2h-2zm-2-6h2v2h-2zm0 8h2v2h-2zM8 5h2v2H8zm0 12h2v2H8z",
 } as const
 
 export type IconName = keyof typeof paths

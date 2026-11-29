@@ -1,4 +1,4 @@
-import { Ext, Header } from "@/components/content"
+import { Ext, Header, Socials } from "@/components/content"
 import { profile } from "@/content/profile"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
@@ -10,7 +10,7 @@ export default function Contact() {
   const ways = [
     { icon: "mail" as const, title: "Email", body: `${profile.email}. Best for anything serious.`, href: `mailto:${profile.email}`, label: "Send an email" },
     { icon: "code" as const, title: "GitHub", body: "github.com/RejectModders. Issues and pull requests welcome.", href: profile.links.github, label: "Open GitHub" },
-    { icon: "users" as const, title: "Discord", body: "Join the server and say hi.", href: profile.links.discord, label: "Join Discord" },
+    { icon: "users" as const, title: "Discord", body: "Join my server and say hi.", href: profile.links.discord, label: "Join Discord" },
   ]
   return (
     <AppWindow href="/contact">
@@ -34,6 +34,10 @@ export default function Contact() {
             </li>
           ))}
         </ul>
+        <section aria-labelledby="elsewhere">
+          <h2 id="elsewhere">Elsewhere</h2>
+          <Socials />
+        </section>
         <p className="muted" style={{ marginTop: 20 }}>
           Based in {profile.location.display}. Found a security issue on one of my sites? Email me; the details are in{" "}
           <a href="/.well-known/security.txt">security.txt</a>.

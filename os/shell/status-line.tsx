@@ -31,7 +31,18 @@ export function StatusLine() {
   const prefs = usePrefs()
   const power = useRef<HTMLButtonElement>(null)
   const [powerAt, setPowerAt] = useState<{ x: number; y: number } | null>(null)
+  const note = useRef<HTMLButtonElement>(null)
+  const [noteAt, setNoteAt] = useState<{ x: number; y: number } | null>(null)
   const top = stack.at(-1)
+  // A window restored from a saved layout has no player until it is shown.
+  const music = wins.find((w) => w.app === "music" && w.node)
+  const musicShown = Boolean(music && !music.min && music.href === top)
+
+  function openMusic() {
+    if (!music) return wm.go("/music")
+    const r = note.current?.getBoundingClientRect()
+    if (r) setNoteAt({ x: r.right - 200, y: r.top - 8 - 2 * 36 })
+  }
 
   function openPower() {
     const r = power.current?.getBoundingClientRect()
@@ -74,6 +85,19 @@ export function StatusLine() {
       </button>
       <div className="st-tray">
         <button
+          ref={note}
+          type="button"
+          className="st-btn st-music"
+          data-on={music ? true : undefined}
+          aria-label={music ? "Music player is on" : "Open Music"}
+          title={music ? "Music player" : "Music"}
+          aria-haspopup={music ? "menu" : undefined}
+          aria-expanded={music ? Boolean(noteAt) : undefined}
+          onClick={openMusic}
+        >
+          <Icon name="music" size={16} />
+        </button>
+        <button
           type="button"
           className="st-btn"
           aria-label={`Theme: ${prefs.theme}. Switch to ${nextTheme[prefs.theme]}`}
@@ -108,6 +132,20 @@ export function StatusLine() {
           <Icon name="power" size={16} />
         </button>
       </div>
+      {noteAt && music && (
+        <Menu
+          label="Music"
+          at={noteAt}
+          returnFocus={note}
+          onClose={() => setNoteAt(null)}
+          items={[
+            musicShown
+              ? { label: "Minimise player", onSelect: () => wm.minimise(music.href) }
+              : { label: "Show player", onSelect: () => wm.focus(music.href) },
+            { label: "Stop music and close", onSelect: () => wm.close(music.href) },
+          ]}
+        />
+      )}
       {powerAt && (
         <Menu
           label="Power"

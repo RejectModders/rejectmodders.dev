@@ -19,7 +19,7 @@ export function Window({ meta, children }: { meta: WinMeta; children: ReactNode 
 
   if (ready) return null
   return (
-    <WindowFrame win={{ ...meta, node: null, rect: null, mode: "normal", min: false }} focused z={1}>
+    <WindowFrame win={{ ...meta, node: null, rect: null, mode: "normal", min: false, pid: 0, since: 0 }} focused z={1}>
       {children}
     </WindowFrame>
   )

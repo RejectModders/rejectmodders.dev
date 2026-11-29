@@ -10,6 +10,7 @@ export const winMeta = (r: RouteEntry) => ({
   path: r.path,
   docTitle: docTitle(r),
   icon: r.icon,
+  size: r.size,
 })
 
 /** A page's window. The route registry supplies its title, path and icon. */

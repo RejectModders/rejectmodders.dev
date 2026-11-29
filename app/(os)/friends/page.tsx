@@ -9,6 +9,7 @@ export const metadata = pageMetadata("/friends")
 const handle = (url: string) => url.replace(/\/$/, "").split("/").pop()
 
 export default function Friends() {
+  const partner = friends.find((f) => f.isGF)
   return (
     <AppWindow href="/friends">
       <article className="doc doc-wide">
@@ -17,8 +18,23 @@ export default function Friends() {
           title="Friends"
           lede="The people who actually matter. Anyone who knows me can add themselves with a pull request."
         />
+        {partner && (
+          <section className="partner" aria-labelledby="partner">
+            {partner.avatar && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={partner.avatar} alt="" width={96} height={96} />
+            )}
+            <div>
+              <span className="kicker">My girlfriend</span>
+              <h2 id="partner" className="partner-name">{partner.name}</h2>
+              {partner.website && (
+                <Ext href={partner.website} className="btn btn-primary">Visit {new URL(partner.website).host}</Ext>
+              )}
+            </div>
+          </section>
+        )}
         <ul className="cards">
-          {friends.map((f) => {
+          {friends.filter((f) => f !== partner).map((f) => {
             const avatar = f.avatar ?? (f.github ? `https://avatars.githubusercontent.com/${handle(f.github)}?size=96` : null)
             const links = [
               f.github && { label: "GitHub", href: f.github },
@@ -35,10 +51,7 @@ export default function Friends() {
                   ) : (
                     <Initials name={f.name} />
                   )}
-                  <div>
-                    <h3>{f.name}</h3>
-                    {f.isGF && <p>Girlfriend</p>}
-                  </div>
+                  <h3>{f.name}</h3>
                 </div>
                 {links.length > 0 && (
                   <ul className="links" aria-label={`${f.name} elsewhere`}>

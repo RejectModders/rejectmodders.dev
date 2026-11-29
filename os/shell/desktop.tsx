@@ -1,7 +1,7 @@
 // Server rendered parts of the shell: wallpaper, desktop icons, the phone
-// dock and the first visit boot screen. None of it ships as client code.
+// dock and the boot screen. None of it ships as client code.
 import Link from "next/link"
-import { apps } from "@/lib/registry"
+import { apps, desktopLinks } from "@/lib/registry"
 import { Icon, Mark } from "../icons"
 
 const traces = [
@@ -46,7 +46,7 @@ export function DesktopIcons() {
         {apps
           .filter((a) => a.app !== "home")
           .map((a) => (
-            <li key={a.href} data-desk={a.desktop || undefined}>
+            <li key={a.href} data-item data-desk={a.desktop || undefined}>
               <Link href={a.href} className="icon" prefetch={false}>
                 <span className="icon-glyph">
                   <Icon name={a.icon} size={28} />
@@ -55,6 +55,17 @@ export function DesktopIcons() {
               </Link>
             </li>
           ))}
+        {desktopLinks.map((l) => (
+          <li key={l.href} data-item data-desk>
+            <a href={l.href} className="icon" target="_blank" rel="noopener noreferrer">
+              <span className="icon-glyph">
+                <Icon name={l.icon} size={28} />
+              </span>
+              <span className="icon-label">{l.name}</span>
+              <span className="sr-only"> website (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
       </ul>
     </nav>
   )
@@ -79,7 +90,7 @@ export function Dock() {
   )
 }
 
-/** Shown only when the head script sets data-boot: first visit to "/", once. */
+/** Shown only while the head script keeps data-boot set. */
 export function BootScreen({ version }: { version: string }) {
   return (
     <div className="boot" aria-hidden="true">
@@ -95,7 +106,7 @@ export function BootScreen({ version }: { version: string }) {
           <li>starting rmwm</li>
           <li>ready</li>
         </ul>
-        <p className="boot-skip">Press any key to skip</p>
+        <p className="boot-skip">Press any key or click to skip</p>
       </div>
     </div>
   )

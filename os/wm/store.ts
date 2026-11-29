@@ -29,6 +29,8 @@ export interface WinMeta {
   path: string
   docTitle: string
   icon: IconName
+  /** Preferred window size on the desktop, in pixels. */
+  size?: [number, number]
 }
 
 export interface Win extends WinMeta {
@@ -36,6 +38,9 @@ export interface Win extends WinMeta {
   rect: Rect | null
   mode: Mode
   min: boolean
+  /** Process number and opening time, shown by ps and top. */
+  pid: number
+  since: number
 }
 
 interface State {
@@ -71,6 +76,9 @@ const listeners = new Set<() => void>()
 let router: Navigator | null = null
 /** The page the router is rendering right now, even if its window is closed. */
 let routed: { meta: WinMeta; node: ReactNode } | null = null
+let pids = 100
+/** Pages still to open after the one loading now. */
+let queue: string[] = []
 /** Last URL this store wrote itself, so the URL sync can ignore it. */
 let written: string | null = null
 const openers = new Map<string, Element>()
@@ -121,40 +129,48 @@ function writeUrl(href: string) {
   if (location.pathname !== href) history.replaceState(null, "", href)
 }
 
-function focusWindow(href: string) {
+/** Moves keyboard focus into a window, waiting a few frames for it to draw. */
+function focusWindow(href: string, tries = 20) {
   requestAnimationFrame(() => {
     const frame = document.querySelector(`[data-win="${CSS.escape(href)}"]`)
-    const heading = frame?.querySelector<HTMLElement>("h1")
-    const target = heading ?? frame?.querySelector<HTMLElement>(".win-body")
-    if (!target) return
-    if (!target.hasAttribute("tabindex")) target.tabIndex = -1
+    // An app may name its own focus target, such as the terminal prompt.
+    const target =
+      frame?.querySelector<HTMLElement>("[data-autofocus]") ??
+      frame?.querySelector<HTMLElement>("h1:not(.sr-only)") ??
+      frame?.querySelector<HTMLElement>(".win-body")
+    if (!target) {
+      if (tries > 0) focusWindow(href, tries - 1)
+      return
+    }
+    // Headings and panels need a tabindex to take focus; fields keep their own.
+    if (target.tabIndex < 0) target.tabIndex = -1
     target.focus({ preventScroll: true })
   })
 }
 
-function cascade(): Rect | null {
+function cascade([width, height]: [number, number] = [860, 660]): Rect | null {
   if (state.layout !== "desktop") return null
   const vw = window.innerWidth
   const vh = window.innerHeight - 40
-  const w = Math.min(860, vw - 160)
-  const h = Math.min(660, vh - 64)
+  const w = Math.min(width, vw - 160)
+  const h = Math.min(height, vh - 64)
   const n = state.wins.filter((x) => !x.min).length % 6
   const x = Math.min(Math.max(120, (vw - w) / 2) + n * 28, vw - w - 8)
   const y = Math.min(Math.max(16, (vh - h) / 2) + n * 28, vh - h - 8)
   return { x: Math.round(x), y: Math.round(y), w, h }
 }
 
-/** On a phone only Home and the app in front stay open. */
+/** On a phone only Home, the app in front and the music player stay open. */
 function prunePhone(keep: string) {
   if (state.layout !== "phone") return
-  const wins = state.wins.filter((w) => w.href === keep || w.app === "home")
+  const wins = state.wins.filter((w) => w.href === keep || w.app === "home" || w.app === "music")
   if (wins.length !== state.wins.length) {
     set({ wins, stack: state.stack.filter((h) => wins.some((w) => w.href === h)) })
   }
 }
 
 function open(meta: WinMeta, node: ReactNode) {
-  const win: Win = { ...meta, node, rect: state.ready ? cascade() : null, mode: "normal", min: false }
+  const win: Win = { ...meta, node, rect: state.ready ? cascade(meta.size) : null, mode: "normal", min: false, pid: ++pids, since: Date.now() }
   set({ wins: [...state.wins, win], stack: raise(meta.href) })
   document.title = meta.docTitle
   prunePhone(meta.href)
@@ -164,6 +180,16 @@ function open(meta: WinMeta, node: ReactNode) {
     if (active && active !== document.body) openers.set(meta.href, active)
     announce(`Opened ${meta.name}`)
     focusWindow(meta.href)
+  }
+}
+
+/** Opens queued pages one after another, pausing while one loads. */
+function drain() {
+  while (queue.length) {
+    const href = queue.shift()!
+    const loaded = Boolean(find(href)?.node)
+    wm.go(href)
+    if (!loaded) return
   }
 }
 
@@ -179,10 +205,16 @@ export const wm = {
     if (existing) {
       const wasEmpty = existing.node === null
       set({ wins: replaceWin(meta.href, { ...meta, node }) })
-      if (wasEmpty && location.pathname === meta.href) wm.focus(meta.href, { fromUrl: true })
+      if (wasEmpty && location.pathname === meta.href) {
+        wm.focus(meta.href, { fromUrl: true })
+        requestAnimationFrame(drain)
+      }
       return
     }
-    if (location.pathname === meta.href) open(meta, node)
+    if (location.pathname === meta.href) {
+      open(meta, node)
+      requestAnimationFrame(drain)
+    }
   },
 
   /** The URL changed by a link, Back or Forward. Bring its window forward. */
@@ -236,6 +268,12 @@ export const wm = {
   go(href: string) {
     if (find(href)?.node) wm.focus(href)
     else router?.push(href)
+  },
+
+  /** Open several pages, the last one ending up in front. */
+  openAll(hrefs: string[]) {
+    queue = [...hrefs]
+    drain()
   },
 
   /** Phone app bar Back: step back in history when this app was opened here. */
@@ -293,6 +331,7 @@ export const wm = {
     openers.clear()
     openedInApp.clear()
     written = null
+    queue = []
     router?.replace("/")
   },
 
@@ -311,7 +350,7 @@ export function saveLayout() {
   const wins: SavedWin[] = state.stack
     .map((h) => find(h))
     .filter((w): w is Win => Boolean(w))
-    .map(({ href, app, name, path, docTitle, icon, rect, mode }) => ({ href, app, name, path, docTitle, icon, rect, mode }))
+    .map(({ href, app, name, path, docTitle, icon, size, rect, mode }) => ({ href, app, name, path, docTitle, icon, size, rect, mode }))
   try {
     localStorage.setItem(STORAGE.layout, JSON.stringify({ v: 1, wins }))
   } catch {
@@ -330,7 +369,7 @@ export function restoreLayout() {
   }
   const missing = saved.filter((s) => typeof s.href === "string" && s.href.startsWith("/") && !find(s.href))
   if (!missing.length) return
-  const restored: Win[] = missing.map((s) => ({ ...s, node: null, min: true }))
+  const restored: Win[] = missing.map((s) => ({ ...s, node: null, min: true, pid: ++pids, since: Date.now() }))
   set({ wins: [...restored, ...state.wins], stack: [...missing.map((s) => s.href), ...state.stack] })
 }
 

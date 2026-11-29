@@ -2,18 +2,18 @@ import type { Hire } from "./schema"
 
 export const hire: Hire = {
   status: "Open to opportunities",
-  summary:
-    "I'm open to security engineering and software development work, especially anything that involves building security tooling.",
+  summary: "I'm open to a wide range of roles, from IT and web development to support and operations.",
   roles: [
-    "Security tooling and application security",
-    "Python development and automation",
-    "Systems work in C and C++",
-    "TypeScript and Next.js on the web",
+    "IT and Linux server administration",
+    "Web development with Laravel, React and Next.js",
+    "Technical and customer support",
+    "Hosting operations and DevOps",
   ],
   strengths: [
-    "Founded and run VulnRadar, an open source vulnerability scanner with a CLI, SDK and browser extension",
-    "Founded WSLATL LLC, a hosting company",
-    "Ship in public: open source, readable code, fixes in the open",
+    "Founded and run WSLATL LLC, a hosting company, including its billing panel and support",
+    "Created VulnRadar, an open source web vulnerability scanner with a CLI, SDK and browser extension",
+    "Looked after infrastructure and customer tickets as DevOps at Ignited Hosting",
+    "Microsoft Office Specialist, with cybersecurity coursework at Moberly Area Community College",
   ],
   howToReach: "Email me with what you have in mind. I usually reply within 24 hours.",
   updated: "2026-11-28",

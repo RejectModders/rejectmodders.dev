@@ -11,7 +11,7 @@ export default function Ventures() {
   return (
     <AppWindow href="/ventures">
       <article className="doc">
-        <Header kicker="ventures" title="Ventures" lede="Organisations I founded: two running now, one retired." />
+        <Header kicker="ventures" title="Ventures" lede="What I have started and run: two going now, one wrapped up." />
         <ul className="cards">
           {ventures.map((v) => (
             <li key={v.slug} className="card">

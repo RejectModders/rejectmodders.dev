@@ -19,7 +19,7 @@ export const friends: Friend[] = friendsJson
 export type AppId =
   | "home" | "about" | "timeline" | "projects" | "ventures" | "skills" | "open-source"
   | "activity" | "friends" | "contact" | "hire" | "resume" | "files" | "terminal"
-  | "settings" | "system" | "security" | "games" | "not-found"
+  | "settings" | "system" | "security" | "games" | "music" | "browser" | "not-found"
 
 export interface RouteEntry {
   href: string
@@ -37,6 +37,8 @@ export interface RouteEntry {
   updated: IsoDate
   /** Parent URL for breadcrumbs. */
   parent?: string
+  /** Preferred window size on the desktop, in pixels. */
+  size?: [number, number]
   keywords?: string[]
 }
 
@@ -51,54 +53,59 @@ const SITE_UPDATED: IsoDate = "2026-11-28"
 
 export const apps: AppDef[] = [
   {
-    href: "/", app: "home", name: "Home", path: "~", icon: "home", desktop: false, index: true,
-    title: "Liam (RejectModders), cybersecurity developer",
-    description: "Liam, also known as RejectModders: cybersecurity developer from Missouri, founder of VulnRadar and WSLATL LLC. Open the apps to see projects, resume and more.",
+    href: "/", app: "home", name: "Home", path: "~", icon: "home", desktop: false, index: true, size: [780, 720],
+    title: "Liam Henry (RejectModders), web developer and hosting founder",
+    description: "Liam Henry, also known as RejectModders: hosting company founder and web developer from Missouri, behind WSLATL LLC and VulnRadar. Open the apps to see projects, resume and more.",
     updated: profile.updated,
   },
   {
     href: "/about", app: "about", name: "About", path: "~/about", icon: "user", desktop: true, dock: true, index: true,
-    title: "About", description: "Who Liam (RejectModders) is: a self taught cybersecurity developer from Missouri, what he works on now and how he got here.",
+    title: "About", description: "Who Liam Henry (RejectModders) is: a web developer and hosting company founder from Missouri, what he works on now and where to find him.",
     updated: profile.updated, keywords: ["bio", "liam", "me", "whoami"],
   },
   {
     href: "/projects", app: "projects", name: "Projects", path: "~/projects", icon: "code", desktop: true, dock: true, index: true,
-    title: "Projects", description: "VulnRadar, its CLI, SDK and extension, Discord tooling, games and this site: every project with its status, languages and links.",
+    title: "Projects", description: "VulnRadar and its tools, WSLATL hosting, Discord tooling, games and this site: every project with its status, languages and links.",
     updated: latest(projects.map((p) => p.updated)), keywords: ["work", "portfolio", "repos"],
   },
   {
+    href: "/browser", app: "browser", name: "Browser", path: "~/browser", icon: "globe", desktop: true, index: false, size: [1040, 720],
+    title: "Browser", description: "The RejectOS web browser: the resume and projects as built in pages, and Wikipedia search inside the window.",
+    updated: SITE_UPDATED, keywords: ["web", "internet", "search", "wikipedia"],
+  },
+  {
     href: "/ventures", app: "ventures", name: "Ventures", path: "~/ventures", icon: "building", desktop: true, index: true,
-    title: "Ventures", description: "The organisations Liam founded: VulnRadar, WSLATL LLC and the former Disutils Team.",
+    title: "Ventures", description: "The organisations behind Liam Henry's work: WSLATL LLC, VulnRadar and the former Disutils Team.",
     updated: latest(ventures.map((v) => v.updated)), keywords: ["companies", "founder", "business"],
   },
   {
     href: "/resume", app: "resume", name: "Resume", path: "~/resume", icon: "file", desktop: true, index: true,
-    title: "Resume", description: "Resume of Liam (RejectModders): ventures, projects, skills and open source work, ready to print.",
+    title: "Resume", description: "Resume of Liam Henry (RejectModders): experience, skills, projects and education, ready to print.",
     updated: resume.updated, keywords: ["cv", "experience"],
   },
   {
     href: "/contact", app: "contact", name: "Contact", path: "~/contact", icon: "mail", desktop: true, dock: true, index: true,
-    title: "Contact", description: "Reach Liam (RejectModders) by email at liam@rejectmodders.dev, on GitHub or on Discord.",
+    title: "Contact", description: "Reach Liam Henry (RejectModders) by email at liam@rejectmodders.dev, on GitHub or on Discord.",
     updated: profile.updated, keywords: ["email", "discord", "message"],
   },
   {
     href: "/hire", app: "hire", name: "Hire", path: "~/hire", icon: "briefcase", desktop: true, index: true,
-    title: "Hire", description: "Liam is open to opportunities in security tooling, Python, C and C++ and TypeScript work. What he does and how to reach him.",
+    title: "Hire", description: "Liam Henry is open to IT, web development, support and operations roles. What he does and how to reach him.",
     updated: hire.updated, keywords: ["job", "work", "available"],
   },
   {
     href: "/timeline", app: "timeline", name: "Timeline", path: "~/timeline", icon: "clock", desktop: false, index: true,
-    title: "Timeline", description: "From the first line of Python in early 2023 to VulnRadar and WSLATL LLC: how RejectModders got here.",
+    title: "Timeline", description: "From joining GitHub in August 2023 to WSLATL LLC and VulnRadar: how RejectModders got here.",
     updated: SITE_UPDATED, keywords: ["history", "journey"],
   },
   {
     href: "/skills", app: "skills", name: "Skills", path: "~/skills", icon: "target", desktop: false, index: true,
-    title: "Skills", description: "Languages, security skills and tools Liam uses, with the projects that show each one in use.",
+    title: "Skills", description: "Servers, web development, databases, security and support skills Liam Henry uses, with the projects that show them.",
     updated: SITE_UPDATED, keywords: ["stack", "languages", "tech"],
   },
   {
     href: "/open-source", app: "open-source", name: "Open source", path: "~/open-source", icon: "git", desktop: false, index: true,
-    title: "Open source", description: "Pull requests Liam has had merged into projects outside his own: is-a-dev, Lavalink lists, Pelican docs and JetBrains swot.",
+    title: "Open source", description: "Pull requests Liam Henry has had merged into projects outside his own: is-a-dev, Lavalink lists, Pelican docs and JetBrains swot.",
     updated: latest(contributions.flatMap((c) => c.pulls.map((p) => p.merged))), keywords: ["contributions", "pull requests"],
   },
   {
@@ -117,13 +124,18 @@ export const apps: AppDef[] = [
     updated: latest(games.map((g) => g.updated)), keywords: ["play", "fun"],
   },
   {
+    href: "/music", app: "music", name: "Music", path: "~/music", icon: "music", desktop: true, index: false, size: [480, 640],
+    title: "Music", description: "Liam Henry's playlist Legends Never Die in a Spotify player that loads only when you open it.",
+    updated: SITE_UPDATED, keywords: ["spotify", "playlist", "songs", "player"],
+  },
+  {
     href: "/files", app: "files", name: "Files", path: "/", icon: "folder", desktop: true, index: false,
     title: "Files", description: "Browse RejectOS as a file system. Every file opens the page it stands for.",
     updated: SITE_UPDATED, keywords: ["explorer", "browse", "ls"],
   },
   {
-    href: "/terminal", app: "terminal", name: "Terminal", path: "~/terminal", icon: "terminal", desktop: true, dock: true, index: false,
-    title: "Terminal", description: "A small shell over the RejectOS file system: ls, cd, cat, open and a few games.",
+    href: "/terminal", app: "terminal", name: "Terminal", path: "~/terminal", icon: "terminal", desktop: true, dock: true, index: false, size: [780, 500],
+    title: "Terminal", description: "A shell over the RejectOS file system, with pipes, history, Tab completion, an editor, a window monitor and a few secrets.",
     updated: SITE_UPDATED, keywords: ["shell", "console", "cli", "command"],
   },
   {
@@ -143,6 +155,11 @@ export const apps: AppDef[] = [
   },
 ]
 
+/** Desktop shortcuts to other sites: the partner card's website. */
+export const desktopLinks = friends
+  .filter((f) => f.isGF && f.website)
+  .map((f) => ({ name: f.name, href: f.website!, icon: "heart" as IconName }))
+
 const app = (id: AppId) => {
   const found = apps.find((a) => a.app === id)
   if (!found) throw new Error(`Unknown app ${id}`)
@@ -157,7 +174,7 @@ const projectRoutes: RouteEntry[] = projects.map((p) => ({
 
 const ventureRoutes: RouteEntry[] = ventures.map((v) => ({
   href: `/ventures/${v.slug}`, app: "ventures", name: v.name, path: `~/ventures/${v.slug}`, icon: "building",
-  title: `Ventures: ${v.name}`, description: `${v.name}: ${v.summary} ${v.role}, ${v.period.toLowerCase()}.`, index: true, updated: v.updated, parent: "/ventures",
+  title: `Ventures: ${v.name}`, description: `${v.name}: ${v.summary} ${v.role}, ${v.period}.`, index: true, updated: v.updated, parent: "/ventures",
 }))
 
 const gameRoutes: RouteEntry[] = games.map((g) => ({
@@ -212,7 +229,7 @@ export const vfs: VfsNode = place(
       ]),
     ]),
     dir("etc", [file("os-release", "/system"), file("security", "/security")]),
-    dir("bin", [file("terminal", "/terminal"), file("settings", "/settings")]),
+    dir("bin", [file("browser", "/browser"), file("music", "/music"), file("settings", "/settings"), file("terminal", "/terminal")]),
     file("CREDITS", "/system"),
   ]),
   "",
@@ -290,7 +307,9 @@ function validate() {
     for (const href of Object.values(p.links)) if (href) internal(`project ${p.slug}`, href)
   }
   for (const v of ventures) for (const l of v.links) internal(`venture ${v.slug}`, l.href)
+  unique("timeline title", timeline.map((t) => t.title))
   for (const t of timeline) if (t.href) internal(`timeline ${t.period}`, t.href)
+  for (const s of profile.socials) internal(`social ${s.label}`, s.href)
   for (const f of profile.focus) internal("profile focus", f.link.href)
   for (const g of skillGroups) for (const s of g.skills) for (const slug of s.evidence ?? []) {
     if (!getProject(slug)) problems.push(`skill ${s.name} cites unknown project ${slug}`)

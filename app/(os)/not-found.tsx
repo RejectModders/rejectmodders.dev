@@ -2,7 +2,7 @@ import Link from "next/link"
 import { apps } from "@/lib/registry"
 import { NotFoundWindow } from "@/os/apps/not-found-window"
 
-export const metadata = { title: { absolute: "No such file | RejectModders" }, robots: { index: false } }
+export const metadata = { title: { absolute: "No such file | Liam Henry" }, robots: { index: false } }
 
 export default function NotFound() {
   return (

@@ -19,13 +19,15 @@ export default function Skills() {
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr><th scope="col">Skill</th><th scope="col">Level</th><th scope="col">Seen in</th></tr>
+                  <tr><th scope="col">Skill</th><th scope="col">Seen in</th></tr>
                 </thead>
                 <tbody>
                   {g.skills.map((s) => (
                     <tr key={s.name}>
-                      <th scope="row">{s.name}</th>
-                      <td>{s.level ? levelLabels[s.level] : <span className="muted">Used in projects</span>}</td>
+                      <th scope="row">
+                        {s.name}
+                        {s.level && <> <span className="chip">{levelLabels[s.level]}</span></>}
+                      </th>
                       <td>
                         {s.evidence?.length
                           ? s.evidence.map((slug, i) => (
@@ -34,7 +36,7 @@ export default function Skills() {
                                 <Link href={`/projects/${slug}`}>{getProject(slug)?.name}</Link>
                               </span>
                             ))
-                          : <span className="muted">None listed</span>}
+                          : <span className="muted">Day to day work</span>}
                       </td>
                     </tr>
                   ))}

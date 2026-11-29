@@ -20,11 +20,16 @@ export function csp(dev: boolean): CspDirective[] {
     { name: "style-src", value: "'self' 'unsafe-inline'", why: "Styles come from this site; inline styles hold window positions." },
     { name: "font-src", value: "'self'", why: "Fonts are served from this site, not from a font CDN." },
     { name: "img-src", value: "'self' data: https://avatars.githubusercontent.com", why: "Images come from this site, plus GitHub avatars on the Friends page." },
-    { name: "connect-src", value: dev ? "'self' ws:" : "'self'", why: "The browser only talks to this site. GitHub data is fetched on the server." },
+    {
+      name: "connect-src",
+      value: `'self'${dev ? " ws:" : ""} https://en.wikipedia.org`,
+      why: "Page scripts only talk to this site, and to Wikipedia when you search in the Browser app. GitHub data is fetched on the server.",
+    },
+    { name: "frame-src", value: "https://open.spotify.com", why: "The only page shown in a frame is Spotify's player, and only once the Music app is opened." },
     { name: "object-src", value: "'none'", why: "No plugins or embedded objects." },
     { name: "frame-ancestors", value: "'none'", why: "No other site may put this one in a frame." },
     { name: "base-uri", value: "'self'", why: "An injected base tag cannot point links elsewhere." },
-    { name: "form-action", value: "'self'", why: "Forms can only submit to this site. There are none today." },
+    { name: "form-action", value: "'self'", why: "Forms can only submit to this site." },
     { name: "upgrade-insecure-requests", value: "", why: "Any http address is fetched over https." },
     { name: "report-to", value: "default", why: "Browsers report blocked content to this site." },
   ]

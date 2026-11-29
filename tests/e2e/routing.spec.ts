@@ -1,8 +1,20 @@
-import { expect, focused, historyLength, live, test, win } from "./helpers"
+import { expect, focused, historyLength, live, openIcon, test, win } from "./helpers"
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("every page still reads and links", async ({ page }) => {
+    await page.goto("/projects/vulnradar")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("VulnRadar")
+    await page.getByRole("link", { name: "Projects", exact: true }).first().click()
+    await expect(page).toHaveURL(/\/projects$/)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects")
+  })
+})
 
 test.describe("a URL is a window", () => {
   test("server HTML holds the content with one h1, a title and a canonical", async ({ request }) => {
-    for (const [path, h1] of [["/", "Liam"], ["/projects", "Projects"], ["/projects/vulnradar", "VulnRadar"], ["/about", "About"]]) {
+    for (const [path, h1] of [["/", "Liam Henry"], ["/projects", "Projects"], ["/projects/vulnradar", "VulnRadar"], ["/about", "About"]]) {
       const res = await request.get(path)
       expect(res.status()).toBe(200)
       const html = await res.text()
@@ -13,28 +25,18 @@ test.describe("a URL is a window", () => {
     }
   })
 
-  test("works with JavaScript turned off", async ({ browser }) => {
-    const ctx = await browser.newContext({ javaScriptEnabled: false })
-    const page = await ctx.newPage()
-    await page.goto("/projects/vulnradar")
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("VulnRadar")
-    await page.getByRole("link", { name: "Projects", exact: true }).first().click()
-    await expect(page).toHaveURL(/\/projects$/)
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects")
-    await ctx.close()
-  })
 
   test("opening an app pushes and keeps the first window open", async ({ page, errors }) => {
     void errors
     await page.goto("/")
     await live(page)
     const before = await historyLength(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await openIcon(page, "Projects")
     await expect(page).toHaveURL(/\/projects$/)
     await expect(win(page, "/projects")).toBeVisible()
     await expect(win(page, "/")).toBeVisible()
     await expect(focused(page)).toHaveAttribute("data-win", "/projects")
-    await expect(page).toHaveTitle("Projects | RejectModders")
+    await expect(page).toHaveTitle("Projects | Liam Henry")
     expect(await historyLength(page)).toBe(before + 1)
   })
 
@@ -42,7 +44,7 @@ test.describe("a URL is a window", () => {
     void errors
     await page.goto("/")
     await live(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await openIcon(page, "Projects")
     await expect(win(page, "/projects")).toBeVisible()
     const body = win(page, "/projects").locator(".win-body")
     await body.evaluate((el) => (el.scrollTop = 300))
@@ -50,7 +52,7 @@ test.describe("a URL is a window", () => {
 
     await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Home/ }).click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page).toHaveTitle(/Liam \(RejectModders\)/)
+    await expect(page).toHaveTitle(/^Liam Henry \(RejectModders\)/)
     await expect(focused(page)).toHaveAttribute("data-win", "/")
 
     await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Projects/ }).click()
@@ -66,7 +68,7 @@ test.describe("a URL is a window", () => {
     await page.getByRole("link", { name: "VulnRadar", exact: true }).first().click()
     await expect(page).toHaveURL(/\/projects\/vulnradar$/)
     const length = await historyLength(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await openIcon(page, "Projects")
     await expect(page).toHaveURL(/\/projects$/)
     await expect(focused(page)).toHaveAttribute("data-win", "/projects")
     expect(await historyLength(page)).toBe(length)
@@ -77,7 +79,7 @@ test.describe("a URL is a window", () => {
     void errors
     await page.goto("/")
     await live(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "About" }).click()
+    await openIcon(page, "About")
     await expect(page).toHaveURL(/\/about$/)
     await page.goBack()
     await expect(page).toHaveURL(/\/$/)
@@ -92,7 +94,7 @@ test.describe("a URL is a window", () => {
     void errors
     await page.goto("/")
     await live(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Contact" }).click()
+    await openIcon(page, "Contact")
     await expect(win(page, "/contact")).toBeVisible()
     await page.getByRole("button", { name: "Close Contact" }).click()
     await expect(win(page, "/contact")).toHaveCount(0)
@@ -105,9 +107,9 @@ test.describe("a URL is a window", () => {
     void errors
     await page.goto("/")
     await live(page)
-    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Resume" }).click()
+    await openIcon(page, "Resume")
     await expect(win(page, "/resume")).toBeVisible()
-    await page.waitForTimeout(600)
+    await page.waitForFunction(() => localStorage.getItem("rejectos:v1:layout")?.includes("/resume"))
     await page.reload()
     await live(page)
     await expect(focused(page)).toHaveAttribute("data-win", "/resume")

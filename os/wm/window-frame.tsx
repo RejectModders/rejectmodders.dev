@@ -34,9 +34,14 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
   const kbdStart = useRef<Rect | null>(null)
   const desktop = layout === "desktop"
 
+  // Until it has been placed, a window takes the app's preferred size.
+  const preferred = win.size && {
+    "--win-w": `min(${win.size[0]}px, calc(100% - 148px))`,
+    "--win-h": `min(${win.size[1]}px, calc(100% - 40px))`,
+  }
   const style = win.rect && win.mode === "normal" && desktop
     ? { left: win.rect.x, top: win.rect.y, width: win.rect.w, height: win.rect.h, zIndex: z }
-    : { zIndex: z }
+    : { ...preferred, zIndex: z } as React.CSSProperties
 
   function raise() {
     const top = getState().stack.at(-1)
@@ -63,8 +68,8 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
       dy = ev.clientY - sy
       if (!detached && Math.hypot(dx, dy) > 6) {
         // Pulling a snapped or maximised window restores its size under the pointer.
-        const w = win.rect?.w ?? Math.min(860, window.innerWidth - 160)
-        const h = win.rect?.h ?? Math.min(660, window.innerHeight - 104)
+        const w = win.rect?.w ?? Math.min(win.size?.[0] ?? 860, window.innerWidth - 160)
+        const h = win.rect?.h ?? Math.min(win.size?.[1] ?? 660, window.innerHeight - 104)
         start = { w, h, x: sx - w / 2, y: 0 }
         wm.setRect(win.href, clampRect({ ...start, x: start.x + dx, y: start.y + dy }))
         detached = true

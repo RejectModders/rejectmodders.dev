@@ -8,7 +8,7 @@ import { Window } from "../wm/window"
 export function NotFoundWindow({ children }: { children: ReactNode }) {
   const href = usePathname()
   return (
-    <Window meta={{ href, app: "not-found", name: "Not found", path: href, docTitle: "No such file | RejectModders", icon: "close" }}>
+    <Window meta={{ href, app: "not-found", name: "Not found", path: href, docTitle: "No such file | Liam Henry", icon: "close" }}>
       {children}
     </Window>
   )

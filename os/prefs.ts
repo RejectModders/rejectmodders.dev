@@ -1,4 +1,4 @@
-// Visitor preferences: theme, motion, wallpaper and the boot log. Stored in
+// Visitor preferences: theme, motion, wallpaper and booting. Stored in
 // localStorage and mirrored onto <html> as data attributes, which is what
 // the CSS reads. The same logic runs as an inline script before first paint.
 import { useSyncExternalStore } from "react"
@@ -7,25 +7,29 @@ import { STORAGE } from "./storage"
 export type ThemePref = "system" | "light" | "dark"
 export type MotionPref = "system" | "reduce"
 export type WallpaperPref = "signal" | "plain"
+export type BootPref = "always" | "session" | "off"
 
 export interface Prefs {
   theme: ThemePref
   motion: MotionPref
   wallpaper: WallpaperPref
+  boot: BootPref
   bootLog: boolean
 }
 
-const defaults: Prefs = { theme: "system", motion: "system", wallpaper: "signal", bootLog: true }
+const defaults: Prefs = { theme: "system", motion: "system", wallpaper: "signal", boot: "session", bootLog: true }
 
 function read(): Prefs {
   try {
     const t = localStorage.getItem(STORAGE.theme)
     const m = localStorage.getItem(STORAGE.motion)
     const w = localStorage.getItem(STORAGE.wallpaper)
+    const b = localStorage.getItem(STORAGE.boot)
     return {
       theme: t === "light" || t === "dark" ? t : "system",
       motion: m === "reduce" ? "reduce" : "system",
       wallpaper: w === "plain" ? "plain" : "signal",
+      boot: b === "always" || b === "off" ? b : "session",
       bootLog: localStorage.getItem(STORAGE.bootLog) !== "off",
     }
   } catch {
@@ -57,6 +61,7 @@ export function setPrefs(patch: Partial<Prefs>) {
     localStorage.setItem(STORAGE.theme, next.theme)
     localStorage.setItem(STORAGE.motion, next.motion)
     localStorage.setItem(STORAGE.wallpaper, next.wallpaper)
+    localStorage.setItem(STORAGE.boot, next.boot)
     localStorage.setItem(STORAGE.bootLog, next.bootLog ? "on" : "off")
   } catch {
     // Without storage the choice lasts until the tab closes.
@@ -67,7 +72,7 @@ export function setPrefs(patch: Partial<Prefs>) {
 
 export function resetPrefs() {
   try {
-    for (const key of [STORAGE.theme, STORAGE.motion, STORAGE.wallpaper, STORAGE.bootLog]) localStorage.removeItem(key)
+    for (const key of [STORAGE.theme, STORAGE.motion, STORAGE.wallpaper, STORAGE.boot, STORAGE.bootLog]) localStorage.removeItem(key)
   } catch {
     // Nothing stored.
   }

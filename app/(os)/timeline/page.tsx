@@ -11,10 +11,10 @@ export default function Timeline() {
   return (
     <AppWindow href="/timeline">
       <article className="doc">
-        <Header kicker="timeline.md" title="Timeline" lede="From the first line of Python to running two companies." />
+        <Header kicker="timeline.md" title="Timeline" lede="From joining GitHub to running a hosting company." />
         <ol className="timeline">
           {timeline.map((t) => (
-            <li key={t.period}>
+            <li key={t.title}>
               <span className="when">{t.period}</span>
               <h2>{t.title}</h2>
               <p>{t.body}</p>

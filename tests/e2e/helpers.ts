@@ -12,7 +12,7 @@ export const test = base.extend<{ errors: string[] }>({
   page: async ({ page }, provide) => {
     await page.addInitScript(() => {
       try {
-        localStorage.setItem("rejectos:v1:booted", "1")
+        sessionStorage.setItem("rejectos:v1:booted", "1")
       } catch {
         // Private mode: the boot screen tests cover this path.
       }
@@ -27,8 +27,12 @@ export const win = (page: Page, href: string) => page.locator(`.win[data-win="${
 export const focused = (page: Page) => page.locator(".win[data-focused]")
 export const historyLength = (page: Page) => page.evaluate(() => history.length)
 
-/** Waits until the shell has taken over from the server rendered window. */
+/** Waits until the shell has hydrated and taken over from the server rendered window. */
 export async function live(page: Page) {
-  await page.waitForFunction(() => document.querySelectorAll(".win").length > 0 && document.querySelector(".status"))
+  await expect(page.locator(".os[data-live] .win").first()).toBeAttached()
   await page.waitForLoadState("networkidle")
 }
+
+/** Opens a desktop icon the way a mouse user does. */
+export const openIcon = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name, exact: true }).dblclick()

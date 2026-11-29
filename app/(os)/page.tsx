@@ -27,8 +27,8 @@ export default function Home() {
           <span className="chip">{profile.location.display}</span>
         </p>
         <p className="lede" style={{ marginTop: 16 }}>
-          {profile.tagline} Founder of <Link href="/ventures/vulnradar">VulnRadar</Link> and{" "}
-          <Link href="/ventures/wslatl">WSLATL LLC</Link>.
+          {profile.tagline} Founder of <Link href="/ventures/wslatl">WSLATL LLC</Link> and creator of{" "}
+          <Link href="/ventures/vulnradar">VulnRadar</Link>.
         </p>
         <p className="row home-actions">
           <Link href="/resume" className="btn btn-primary">Resume</Link>

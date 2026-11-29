@@ -11,7 +11,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"],
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "RejectOS",
-  authors: [{ name: "Liam (RejectModders)", url: SITE_URL }],
+  authors: [{ name: "Liam Henry (RejectModders)", url: SITE_URL }],
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },

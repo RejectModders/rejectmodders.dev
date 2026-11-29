@@ -89,7 +89,7 @@ test.describe("window manager", () => {
 })
 
 base.describe("boot screen", () => {
-  base("plays on the first visit to / and any key ends it", async ({ page }) => {
+  base("plays once per browser session on /, and any key ends it", async ({ page }) => {
     await page.goto("/")
     const boot = page.locator(".boot")
     await expect(boot).toBeVisible()
@@ -97,22 +97,57 @@ base.describe("boot screen", () => {
     await expect(boot).toBeHidden()
     await page.reload()
     await expect(boot).toBeHidden()
+    // A new tab is a new session.
+    const again = await page.context().newPage()
+    await again.goto("/")
+    await expect(again.locator(".boot")).toBeVisible()
   })
 
-  base("never on a deep link", async ({ page }) => {
-    await page.goto("/projects")
+  base("a click skips it without opening what is underneath", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.locator(".boot")).toBeVisible()
+    await page.mouse.click(56, 56)
+    await expect(page.locator(".boot")).toBeHidden()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator(".icons [data-selected]")).toHaveCount(0)
+  })
+
+  base("follows the Settings choice", async ({ page }) => {
+    await page.goto("/settings")
+    await expect(page.locator(".os[data-live]")).toBeAttached()
+    await page.getByLabel("Every visit").check()
+    await page.goto("/")
+    await expect(page.locator(".boot")).toBeVisible()
+    await page.reload()
+    await expect(page.locator(".boot")).toBeVisible()
+    await page.goto("/settings")
+    await expect(page.locator(".os[data-live]")).toBeAttached()
+    await page.getByLabel("Off", { exact: true }).check()
+    await page.evaluate(() => sessionStorage.clear())
+    await page.goto("/")
     await expect(page.locator(".boot")).toBeHidden()
   })
 
-  base("never with reduced motion", async ({ page }) => {
+  base("never on a deep link or on in app navigation", async ({ page }) => {
+    await page.goto("/projects")
+    await expect(page.locator(".boot")).toBeHidden()
+    await expect(page.locator(".os[data-live]")).toBeAttached()
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "About" }).dblclick()
+    await expect(page).toHaveURL(/\/about$/)
+    await expect(page.locator(".boot")).toBeHidden()
+  })
+
+  base("holds still with reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await page.goto("/")
+    await expect(page.locator(".boot-lines li").first()).toBeVisible()
+    expect(await page.locator(".boot-lines li").last().evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).animationName])).toEqual(["1", "none"])
     await expect(page.locator(".boot")).toBeHidden()
   })
 
   base("the content is underneath the whole time", async ({ page }) => {
     await page.goto("/")
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Liam/)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Liam Henry/)
     expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).opacity)).toBe("1")
   })
 })

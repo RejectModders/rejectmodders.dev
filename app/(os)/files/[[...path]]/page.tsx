@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { walkVfs } from "@/lib/registry"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
+import { Selectable } from "@/os/apps/selectable"
 import { Icon } from "@/os/icons"
 
 type Props = { params: Promise<{ path?: string[] }> }
@@ -29,23 +30,24 @@ export default async function Files({ params }: Props) {
 
   return (
     <AppWindow href={href}>
-      <article className="doc doc-wide">
+      <article className="doc doc-wide files">
         <span className="kicker">Files</span>
         <h1 className="code" style={{ fontSize: 24 }}>{dir.path}</h1>
-        <div className="table-wrap" style={{ marginTop: 16 }}>
+        <Selectable>
+        <div className="table-wrap">
           <table className="table">
             <thead>
               <tr><th scope="col">Name</th><th scope="col">Opens</th></tr>
             </thead>
             <tbody>
               {parent && (
-                <tr>
+                <tr data-item>
                   <td><Link href={parent.href} className="row"><Icon name="folder" size={16} /> ..</Link></td>
                   <td className="muted">Parent folder</td>
                 </tr>
               )}
               {dir.children.map((c) => (
-                <tr key={c.path}>
+                <tr key={c.path} data-item>
                   <td>
                     <Link href={c.href} className="row" style={{ gap: 8 }}>
                       <Icon name={c.children ? "folder" : "file"} size={16} />
@@ -58,6 +60,7 @@ export default async function Files({ params }: Props) {
             </tbody>
           </table>
         </div>
+        </Selectable>
       </article>
     </AppWindow>
   )

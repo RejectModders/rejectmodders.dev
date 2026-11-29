@@ -1,14 +1,16 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
-import { Activity, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
+import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import type { LauncherEntry } from "@/lib/registry"
 import { Menu } from "../menu"
 import { apply, getPrefs, setPrefs } from "../prefs"
 import { getState, restoreLayout, saveLayout, subscribe, useOs, wm, type Layout } from "../wm/store"
 import { WindowFrame } from "../wm/window-frame"
 import { BootSequence } from "./boot-sequence"
+import { ICONS, moveIcons, placeIcons, resetIcons } from "./icon-positions"
 import { Launcher } from "./launcher"
+import { isSelectClick, openItems, selectedIn, useSelection } from "./selection"
 import { Shortcuts } from "./shortcuts"
 import { StatusLine } from "./status-line"
 
@@ -34,7 +36,16 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
   const stack = useOs((s) => s.stack)
   const announce = useOs((s) => s.announce)
   const rebooting = useOs((s) => s.rebooting)
-  const [desktopMenu, setDesktopMenu] = useState<{ x: number; y: number } | null>(null)
+  const ready = useOs((s) => s.ready)
+  const [desktopMenu, setDesktopMenu] = useState<{ x: number; y: number; chosen: HTMLElement[] } | null>(null)
+  const desktop = useRef<HTMLDivElement>(null)
+  useSelection(desktop, { items: ICONS, ignore: ".win, .status, .dock, .menu, dialog", move: moveIcons })
+
+  useEffect(() => {
+    placeIcons()
+    window.addEventListener("resize", placeIcons)
+    return () => window.removeEventListener("resize", placeIcons)
+  }, [])
 
   useLayoutEffect(() => {
     wm.setRouter(router)
@@ -67,18 +78,24 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
       clearTimeout(timer)
       timer = window.setTimeout(saveLayout, 400)
     })
+    // A reload or a closed tab must not lose the last change.
+    window.addEventListener("pagehide", saveLayout)
     return () => {
       clearTimeout(timer)
       unsubscribe()
+      window.removeEventListener("pagehide", saveLayout)
     }
   }, [])
 
   // A link to a window that is already open focuses it instead of loading again.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
+      if (isSelectClick(e)) return
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return
+      // The Browser follows links to its own pages itself.
+      if (a.closest("[data-own-links]")) return
       const url = new URL(a.href)
       if (url.origin !== location.origin || url.hash) return
       const href = normalise(url.pathname)
@@ -129,12 +146,15 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
 
   return (
     <div
+      ref={desktop}
       className="os"
+      tabIndex={-1}
+      data-live={ready || undefined}
       inert={rebooting || undefined}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(".win, .status, .icons, .dock, .menu, dialog, a")) return
+        if ((e.target as Element).closest(".win, .status, .dock, .menu, dialog, a")) return
         e.preventDefault()
-        setDesktopMenu({ x: e.clientX, y: e.clientY })
+        setDesktopMenu({ x: e.clientX, y: e.clientY, chosen: selectedIn(e.currentTarget, ICONS) })
       }}
     >
       {wallpaper}
@@ -169,9 +189,23 @@ export function Shell({ children, icons, dock, wallpaper, index, version }: Shel
           at={desktopMenu}
           onClose={() => setDesktopMenu(null)}
           items={[
-            { label: "Search apps", hint: "Ctrl+K", onSelect: () => wm.setLauncher(true) },
+            ...(desktopMenu.chosen.length
+              ? [
+                  { label: "Open selected", hint: "Enter", onSelect: () => openItems(desktopMenu.chosen) },
+                  {
+                    label: "Move selected here",
+                    onSelect: () => {
+                      // The first selected icon lands under the pointer; the rest keep their places around it.
+                      const first = desktopMenu.chosen[0].getBoundingClientRect()
+                      moveIcons(desktopMenu.chosen, desktopMenu.x - first.x - first.width / 2, desktopMenu.y - first.y - first.height / 2, true)
+                    },
+                  },
+                ]
+              : []),
+            { label: "Search apps", hint: "Ctrl+K", onSelect: () => wm.setLauncher(true), separatorBefore: desktopMenu.chosen.length > 0 },
             ...themeItems.map((t, i) => ({ ...t, separatorBefore: i === 0 })),
-            { label: "Settings", onSelect: () => wm.go("/settings"), separatorBefore: true },
+            { label: "Reset icon positions", onSelect: resetIcons, separatorBefore: true },
+            { label: "Settings", onSelect: () => wm.go("/settings") },
             { label: "Keyboard shortcuts", hint: "Alt+Shift+S", onSelect: () => wm.setShortcuts(true) },
           ]}
         />

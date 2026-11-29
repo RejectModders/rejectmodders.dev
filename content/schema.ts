@@ -25,7 +25,6 @@ export interface Profile {
   location: { region: string; country: string; display: string }
   email: string
   status: { label: string; detail: string }
-  startedCoding: string
   languages: string[]
   bio: string[]
   now: string[]
@@ -37,8 +36,18 @@ export interface Profile {
     site: string
     repo: string
   }
+  /** Where else to find me, in the order shown. */
+  socials: Social[]
   responseTime: string
   updated: IsoDate
+}
+
+export interface Social {
+  label: string
+  handle: string
+  href: string
+  /** A sentence or two shown beside the link. */
+  note?: string
 }
 
 export interface TimelineEntry {
@@ -50,7 +59,7 @@ export interface TimelineEntry {
 }
 
 export type ProjectStatus = "active" | "released" | "maintained" | "archived"
-export type ProjectCategory = "security" | "discord" | "games" | "web"
+export type ProjectCategory = "security" | "hosting" | "web" | "discord" | "games"
 
 export interface PackageRef {
   registry: "npm" | "PyPI"
@@ -126,9 +135,22 @@ export interface Hire {
   updated: IsoDate
 }
 
+export interface ResumeEntry {
+  title: string
+  org: string
+  /** Empty when the entry has no dates. */
+  period: string
+  href?: string
+  bullets?: string[]
+}
+
 export interface Resume {
   headline: string
   summary: string
+  experience: ResumeEntry[]
+  projects: ResumeEntry[]
+  education: ResumeEntry[]
+  certifications: string[]
   updated: IsoDate
 }
 

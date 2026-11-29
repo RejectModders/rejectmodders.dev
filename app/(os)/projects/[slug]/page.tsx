@@ -37,7 +37,7 @@ export default async function ProjectPage({ params }: Props) {
           <p className="lede">{p.summary}</p>
         </header>
 
-        <ul className="links">
+        <ul className="links" hidden={!p.links.live && !p.links.repo && !p.links.docs && !p.packages}>
           {p.links.live && <li><Ext href={p.links.live} className="btn btn-primary">Open {new URL(p.links.live).host}</Ext></li>}
           {p.links.repo && <li><Ext href={p.links.repo} className="btn">Source code</Ext></li>}
           {p.links.docs && <li><Ext href={p.links.docs} className="btn">Documentation</Ext></li>}
