@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Ext, Header } from "@/components/content"
 import { profile } from "@/content/profile"
+import { analyticsToken } from "@/lib/analytics"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
@@ -9,6 +10,7 @@ import { AppWindow } from "@/os/app-window"
 export const metadata = pageMetadata("/privacy")
 
 export default function Privacy() {
+  const analytics = Boolean(analyticsToken())
   return (
     <AppWindow href="/privacy">
       <article className="doc">
@@ -32,6 +34,7 @@ export default function Privacy() {
             <li><strong>GitHub:</strong> opening <Link href="/friends" prefetch={false}>Friends</Link> loads some avatars from GitHub.</li>
             <li><strong>Wikipedia:</strong> only when you search or read an article in the Browser app. The request carries no cookies and no referrer.</li>
             <li><strong>Spotify:</strong> its player loads only when the Music app is opened, and it may set its own cookies.</li>
+            {analytics && <li><strong>Cloudflare Web Analytics:</strong> pages load its script, which reports visits and loading speed to Cloudflare.</li>}
           </ul>
           <p>Links to other sites, including a web search on DuckDuckGo, go there only when you follow them.</p>
         </section>
@@ -55,7 +58,15 @@ export default function Privacy() {
         </section>
         <section aria-labelledby="p-analytics">
           <h2 id="p-analytics">Analytics and advertising</h2>
-          <p>This site includes no analytics, advertising or tracking scripts.</p>
+          {analytics ? (
+            <p>
+              This site counts visits with Cloudflare Web Analytics. Cloudflare says it uses no cookies or local storage for
+              this and does not fingerprint visitors (<Ext href="https://www.cloudflare.com/web-analytics/">their description</Ext>).
+              There is no advertising.
+            </p>
+          ) : (
+            <p>This site includes no analytics, advertising or tracking scripts.</p>
+          )}
         </section>
         <section aria-labelledby="p-contact">
           <h2 id="p-contact">Contact</h2>

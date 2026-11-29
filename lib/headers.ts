@@ -1,6 +1,7 @@
 // Security headers for every response. next.config.ts sends these and the
 // Posture app explains them, from this one list, so the page cannot drift
 // from what the server actually sends.
+import { analyticsToken } from "./analytics"
 import { SITE_URL } from "./site"
 
 export interface CspDirective {
@@ -9,21 +10,21 @@ export interface CspDirective {
   why: string
 }
 
-export function csp(dev: boolean): CspDirective[] {
+export function csp(dev: boolean, analytics = Boolean(analyticsToken())): CspDirective[] {
   return [
     { name: "default-src", value: "'self'", why: "Anything not listed below may only come from this site." },
     {
       name: "script-src",
-      value: dev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'",
-      why: "Scripts come from this site. Inline scripts are allowed because static pages carry the framework's inline data and the theme script; nonces would force every page to render per request.",
+      value: `${dev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'"}${analytics ? " https://static.cloudflareinsights.com" : ""}`,
+      why: `Scripts come from this site${analytics ? ", plus Cloudflare's visit counter" : ""}. Inline scripts are allowed because static pages carry the framework's inline data and the theme script; nonces would force every page to render per request.`,
     },
     { name: "style-src", value: "'self' 'unsafe-inline'", why: "Styles come from this site; inline styles hold window positions." },
     { name: "font-src", value: "'self'", why: "Fonts are served from this site, not from a font CDN." },
     { name: "img-src", value: "'self' data: https://avatars.githubusercontent.com", why: "Images come from this site, plus GitHub avatars on the Friends page." },
     {
       name: "connect-src",
-      value: `'self'${dev ? " ws:" : ""} https://en.wikipedia.org`,
-      why: "Page scripts only talk to this site, and to Wikipedia when you search in the Browser app. GitHub data is fetched on the server.",
+      value: `'self'${dev ? " ws:" : ""} https://en.wikipedia.org${analytics ? " https://cloudflareinsights.com" : ""}`,
+      why: `Page scripts only talk to this site, to Wikipedia when you search in the Browser app${analytics ? ", and to Cloudflare to count visits" : ""}. GitHub data is fetched on the server.`,
     },
     { name: "frame-src", value: "https://open.spotify.com", why: "The only page shown in a frame is Spotify's player, and only once the Music app is opened." },
     { name: "object-src", value: "'none'", why: "No plugins or embedded objects." },
