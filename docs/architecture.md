@@ -50,7 +50,6 @@ Visitor data (preferences, window layout, notes, drawings, scores) stays in the 
 ## Server code
 
 - `lib/github.server.ts` reads public GitHub activity on the server, refreshed hourly. The optional token never reaches the browser.
-- `lib/youtube.server.ts` reads the YouTube channel feed the same way. Only video ids, titles and dates are kept, as text.
 - `lib/gallery/` and `lib/admin/` are the Photos store and the owner's sign in. They are off unless the server is configured, and every change checks origin, session and a CSRF token. See [admin.md](admin.md).
 - `lib/headers.ts` is the single list of security headers. `next.config.ts` sends them and the `/security` page explains them.
 

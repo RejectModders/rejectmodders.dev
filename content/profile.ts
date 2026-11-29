@@ -25,8 +25,7 @@ export const profile: Profile = {
   offTheClock: [
     {
       title: "Gaming",
-      body: "My uploads include Call of Duty Advanced Warfare matches and livestreams.",
-      link: { label: "Watch the videos", href: "/videos" },
+      body: "I play Call of Duty: Advanced Warfare.",
     },
     { title: "Music", body: "My playlist is called Legends Never Die.", link: { label: "Open Music", href: "/music" } },
     { title: "Linux", body: "I live in the terminal on Linux.", link: { label: "Try the one here", href: "/terminal" } },

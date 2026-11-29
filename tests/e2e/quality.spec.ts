@@ -1,5 +1,4 @@
 import { profile } from "../../content/profile"
-import { youtube } from "../../content/youtube"
 import { expect, live, test, win } from "./helpers"
 
 test("About says what happens off the clock, with dated numbers, and search finds it", async ({ page, errors }) => {
@@ -18,19 +17,6 @@ test("About says what happens off the clock, with dated numbers, and search find
   await page.keyboard.press("Control+k")
   await page.getByRole("combobox").fill("cop videos")
   await expect(page.getByRole("option").first()).toContainText("About")
-})
-
-// The list comes from YouTube while the test runs, so either state passes.
-test("Videos lists uploads as plain links, or says it cannot, with nothing embedded", async ({ page, request, errors }) => {
-  void errors
-  await page.goto("/videos")
-  await live(page)
-  const videos = win(page, "/videos")
-  await expect(videos.getByRole("link", { name: /Open the channel/ })).toHaveAttribute("href", youtube.href)
-  await expect(videos.locator("table a, .panel").first()).toBeVisible()
-  for (const a of await videos.locator("table a").all()) await expect(a).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/)
-  await expect(videos.locator("iframe, img")).toHaveCount(0)
-  expect(await (await request.get("/sitemap.xml")).text()).toContain("/videos</loc>")
 })
 
 test("however many windows are open, the front one's taskbar button is in view", async ({ page, errors }) => {

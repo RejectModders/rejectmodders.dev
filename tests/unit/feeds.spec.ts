@@ -1,20 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { describe as line } from "../../lib/github"
 import { plural } from "../../lib/plural"
-import { parseFeed } from "../../lib/youtube"
 import { evaluate, format } from "../../os/calc"
 import { drawingName } from "../../os/pictures"
-
-const entry = (id: string, title: string, published = "2024-12-27T14:16:56+00:00") =>
-  `<entry><yt:videoId>${id}</yt:videoId><title>${title}</title><published>${published}</published></entry>`
-
-test("the video feed gives plain text and links built from checked ids", () => {
-  const xml = `<feed><title>Channel</title>${entry("uauos4Vhh4A", "Kai &amp; me &#39;live&#x27; &lt;b&gt; &#99999999; &nbsp;")}${entry('"><script>', "bad id")}${entry("abcdefghijk", "no date", "soon")}</feed>`
-  expect(parseFeed(xml)).toEqual([
-    { id: "uauos4Vhh4A", title: "Kai & me 'live' <b> &#99999999; &nbsp;", href: "https://www.youtube.com/watch?v=uauos4Vhh4A", at: "2024-12-27T14:16:56+00:00" },
-  ])
-  expect(parseFeed("<html>not a feed</html>")).toEqual([])
-})
 
 test("activity names merged pull requests, links to them and says where a push went", () => {
   const event = (type: string, payload: Parameters<typeof line>[0]["payload"]) => line({ id: "1", type, repo: { name: "a/b" }, created_at: "2026-11-29T00:00:00Z", payload })

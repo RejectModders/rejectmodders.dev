@@ -7,7 +7,6 @@ import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
 import { skillGroups } from "@/content/skills"
 import { timeline } from "@/content/timeline"
-import { youtube } from "@/content/youtube"
 import type { ResumeEntry } from "@/content/schema"
 import { WELCOME_NOTES } from "@/os/notes-welcome"
 import { bootLog } from "@/os/shell/boot-log"
@@ -66,7 +65,6 @@ function page(href: string): string {
     "/open-source": () => text("# Merged pull requests", "", ...contributions.flatMap((c) => c.pulls.map((p) => `${p.merged}  ${c.repo}  ${p.href}`))),
     "/friends": () => text("# Friends", "", ...friends.map((f) => `${f.name}${f.isGF ? " (my girlfriend)" : ""}${f.website ? `  ${f.website}` : f.github ? `  ${f.github}` : ""}`)),
     "/activity": () => text("Recent public activity is fetched by the Activity app.", "Run: open activity.log"),
-    "/videos": () => text("#EXTM3U", `# YouTube ${youtube.handle}, since ${youtube.since}. List the uploads with: open videos.m3u`, youtube.href),
     "/system": () => text(`NAME="${OS_NAME}"`, `VERSION="${OS_VERSION}"`, "ID=rejectos", `PRETTY_NAME="${OS_NAME} ${OS_VERSION}"`, `HOME_URL="${profile.links.site}"`),
     "/security": () => text(...securityHeaders(false).map((h) => `${h.key}: ${h.value}`)),
   }

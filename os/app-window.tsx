@@ -20,7 +20,7 @@ export const winMeta = (r: RouteEntry) => ({
 // Shell has to draw its window from the start to keep that state.
 const STILL = new Set<AppId>([
   "home", "about", "timeline", "projects", "ventures", "skills", "open-source",
-  "activity", "videos", "friends", "contact", "hire", "resume", "security", "privacy", "terms",
+  "activity", "friends", "contact", "hire", "resume", "security", "privacy", "terms",
 ])
 
 /** A page's window. The route registry supplies its title, path and icon. */
