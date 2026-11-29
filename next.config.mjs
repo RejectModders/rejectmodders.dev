@@ -4,29 +4,9 @@ const isDev = process.env.NODE_ENV !== "production"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // No page uses next/image, so the optimizer endpoint stays off.
   images: {
-    // /api/avatar?url=... proxies external avatars through our own origin -
-    // Next.js treats query strings on local image paths as untrusted by
-    // default, so it needs an explicit opt-in.
-    localPatterns: [
-      { pathname: "/api/avatar", search: "?url=*" },
-    ],
-    // Mirrors config/constants.ts AVATAR_ALLOWED_HOSTS - duplicated here since
-    // next.config.mjs can't import the .ts config module at load time.
-    remotePatterns: [
-      { protocol: "https", hostname: "avatars.githubusercontent.com" },
-      { protocol: "https", hostname: "github.com" },
-      { protocol: "https", hostname: "unavatar.io" },
-      { protocol: "https", hostname: "www.gravatar.com" },
-      { protocol: "https", hostname: "pbs.twimg.com" },
-      { protocol: "https", hostname: "cdn.discordapp.com" },
-      { protocol: "https", hostname: "i.ytimg.com" },
-      { protocol: "https", hostname: "yt3.ggpht.com" },
-      { protocol: "https", hostname: "i.imgur.com" },
-      { protocol: "https", hostname: "giffiles.alphacoders.com" },
-      { protocol: "https", hostname: "spotify-github-profile.kittinanx.com" },
-      { protocol: "https", hostname: "spotify-recently-played-readme.vercel.app" },
-    ],
+    unoptimized: true,
   },
   // Sandbox tunnels allowed to access Next.js dev resources (HMR, etc.) -
   // sandbox.rejectmodders.dev is this project's; sandbox.vulnradar.dev is
