@@ -21,10 +21,10 @@ function state() {
   return s
 }
 
-/** One sign in attempt for the owner's security panel: never the password or code, only when, how it went and the limiter key. */
+/** One checked sign in for the owner's security panel: never the password or code, only when, how it went and the limiter key. Refused requests stay out, so a flood cannot push real entries off the list. */
 export interface Attempt {
   at: string
-  outcome: "signed in" | "wrong" | "held back"
+  outcome: "signed in" | "wrong"
   client: string
 }
 const ATTEMPTS_MAX = 50

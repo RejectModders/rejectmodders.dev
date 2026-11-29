@@ -155,7 +155,7 @@ function Writing({ csrf, initial }: { csrf: string; initial: Post[] }) {
   )
 }
 
-const OUTCOME = { "signed in": "Signed in", wrong: "Wrong password or code", "held back": "Held back by the limit" }
+const OUTCOME = { "signed in": "Signed in", wrong: "Wrong password or code" }
 
 function Security({ csrf, attempts }: { csrf: string; attempts: Attempt[] }) {
   const [message, setMessage] = useState("")
@@ -168,7 +168,7 @@ function Security({ csrf, attempts }: { csrf: string; attempts: Attempt[] }) {
   return (
     <section className="admin-panel admin-wide" aria-labelledby="p-security">
       <h2 id="p-security">Security</h2>
-      <p className="muted">Sign in attempts since the server last started, newest first (at most 50). Reload the page to update.</p>
+      <p className="muted">Sign in attempts since the server last started, newest first (at most 50, without those the limit refused). Reload the page to update.</p>
       {attempts.length ? (
         <div className="admin-table" tabIndex={0} role="region" aria-label="Sign in attempts">
           <table>

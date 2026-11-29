@@ -139,9 +139,11 @@ Everything lives in `GALLERY_DIR`: `index.json` (albums, names, captions,
 covers, order), `photos/` (the images, already stripped of location and camera
 data), `settings.json` (status, announcement, playlist) and `posts.json`
 (posts and drafts). **Download a backup** in the admin's Security panel gives
-the whole folder as one `.tar.gz`, streamed, which Windows File Explorer, macOS
+all of these as one `.tar.gz`, streamed, which Windows File Explorer, macOS
 and `tar -xzf` open. Only regular files inside the folder go in; links are not
-followed. On the server, back up the folder itself, for example nightly:
+followed, and files you add by hand may be left out (names with spaces or
+accents, very long paths, deeply nested folders). On the server, back up the
+folder itself, for example nightly:
 
 ```sh
 tar -czf /backups/gallery-$(date +%F).tar.gz -C /srv/rejectmodders gallery
@@ -187,7 +189,8 @@ from it.
   the original playlist.
 - **Writing.** Posts start as drafts. Drafts are only ever shown in the admin.
   Publishing gives the post a page at `/writing/<slug>` with its own title,
-  description, share card and BlogPosting data, adds it to the sitemap, and
+  description and BlogPosting data (the share card is the site's default),
+  adds it to the sitemap, and
   puts the Writing icon on the desktop while at least one post is published.
   The text is plain: a blank line starts a paragraph, a line starting with `#`
   or `##` is a heading, and https addresses (bare, or `[label](https://...)`)
@@ -195,7 +198,9 @@ from it.
   keeps its address.
 - **Security.** The latest 50 sign in attempts since the server started: time
   (UTC), outcome and the client address the limiter uses. Never a password or
-  code. **Sign out everywhere** ends every session, this one included.
+  code. Requests the limiter refuses are only logged, so a flood cannot push
+  real attempts off the list. **Sign out everywhere** ends every session, this
+  one included.
 
 Every stored value is checked for type and length when it is saved and again
 when it is read, so a hand edited file can only fall back to the defaults.

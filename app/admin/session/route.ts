@@ -23,7 +23,6 @@ export async function POST(req: Request) {
   if (wait > 0) {
     const seconds = Math.ceil(wait / 1000)
     securityLog("admin.signin.limited", { client: key, seconds })
-    recordAttempt("held back", key)
     return json({ error: `Too many tries. Wait ${seconds} seconds.` }, 429, { "Retry-After": String(seconds) })
   }
   const done = limits.begin(key)
