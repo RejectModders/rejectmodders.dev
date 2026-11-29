@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
 import { OS_VERSION } from "@/lib/site"
-import { BootScreen, DesktopIcons, Dock, Wallpaper } from "@/os/shell/desktop"
+import { BootScreen, DesktopIcons, Dock } from "@/os/shell/desktop"
 import { Shell } from "@/os/shell/shell"
+import { Wallpaper } from "@/os/shell/wallpaper"
 
 export default function OsLayout({ children }: { children: ReactNode }) {
   return (
@@ -10,7 +11,7 @@ export default function OsLayout({ children }: { children: ReactNode }) {
       <Shell
         icons={<DesktopIcons />}
         dock={<Dock />}
-        wallpaper={<Wallpaper />}
+        wallpaper={<Wallpaper desk />}
         version={OS_VERSION}
       >
         {children}

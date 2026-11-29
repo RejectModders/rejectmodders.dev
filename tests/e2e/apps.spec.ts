@@ -114,7 +114,7 @@ test("paint draws from the keyboard, saves a picture and makes it the wallpaper"
   await page.keyboard.press("ArrowLeft")
   await pictures.getByRole("button", { name: "Set as wallpaper" }).click()
   await expect(page.locator("html")).toHaveAttribute("data-wallpaper", "picture")
-  await expect(page.locator(".wallpaper")).toHaveCSS("background-image", /^url\("data:image\/png/)
+  await expect(page.locator(".wallpaper.desk")).toHaveCSS("background-image", /^url\("data:image\/png/)
   await pictures.getByRole("button", { name: "Move to Trash" }).click()
   await expect(pictures.getByRole("button", { name: "drawing-1.png" })).toHaveCount(0)
 })

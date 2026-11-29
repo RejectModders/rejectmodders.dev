@@ -189,11 +189,14 @@ a:hover { text-decoration-thickness: 2px; }
 .wallpaper {
   position: absolute;
   inset: 0;
+  display: block;
   /* WebKit otherwise lets the drawing widen a narrow page. */
   overflow: hidden;
+  /* The spacing every pattern is built from; previews use a smaller one. */
+  --u: 24px;
   background-color: var(--bg);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.5px);
-  background-size: 24px 24px;
+  background-size: var(--u) var(--u);
 }
 .wallpaper svg { width: 100%; height: 100%; }
 .traces path { fill: none; stroke: var(--trace); stroke-width: 2; }
@@ -208,32 +211,32 @@ a:hover { text-decoration-thickness: 2px; }
   animation: pulse linear infinite;
 }
 @keyframes pulse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-[data-wallpaper]:not([data-wallpaper="signal"]) .wallpaper svg { display: none; }
+[data-wallpaper]:not([data-wallpaper="signal"]) .desk svg, .paper-thumb:not([data-paper="signal"]) svg { display: none; }
 /* Hidden paths would otherwise keep animating and costing style work. */
-[data-wallpaper]:not([data-wallpaper="signal"]) .pulses path { animation: none; }
-[data-wallpaper="blueprint"] .wallpaper, .paper-thumb[data-paper="blueprint"] {
+[data-wallpaper]:not([data-wallpaper="signal"]) .desk .pulses path, .paper-thumb .pulses path { animation: none; }
+[data-wallpaper="blueprint"] .desk, .paper-thumb[data-paper="blueprint"] .wallpaper {
   background-image: linear-gradient(var(--trace) 1px, transparent 1px), linear-gradient(90deg, var(--trace) 1px, transparent 1px), linear-gradient(var(--trace) 2px, transparent 2px), linear-gradient(90deg, var(--trace) 2px, transparent 2px);
-  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+  background-size: var(--u) var(--u), var(--u) var(--u), calc(var(--u) * 5) calc(var(--u) * 5), calc(var(--u) * 5) calc(var(--u) * 5);
 }
-[data-wallpaper="dusk"] .wallpaper, .paper-thumb[data-paper="dusk"] {
+[data-wallpaper="dusk"] .desk, .paper-thumb[data-paper="dusk"] .wallpaper {
   background-image: radial-gradient(120% 90% at 85% 100%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 62%), linear-gradient(170deg, transparent 35%, color-mix(in srgb, var(--accent) 16%, transparent));
   background-size: 100% 100%;
 }
-[data-wallpaper="weave"] .wallpaper, .paper-thumb[data-paper="weave"] {
-  background-image: repeating-linear-gradient(45deg, var(--dot) 0 2px, transparent 2px 14px), repeating-linear-gradient(-45deg, var(--dot) 0 2px, transparent 2px 14px);
+[data-wallpaper="weave"] .desk, .paper-thumb[data-paper="weave"] .wallpaper {
+  background-image: repeating-linear-gradient(45deg, var(--dot) 0 2px, transparent 2px calc(var(--u) * 0.6)), repeating-linear-gradient(-45deg, var(--dot) 0 2px, transparent 2px calc(var(--u) * 0.6));
   background-size: auto;
 }
-[data-wallpaper="picture"] .wallpaper { background-image: var(--wall, none); background-size: cover; background-position: center; }
+[data-wallpaper="picture"] .desk, .paper-thumb[data-paper="picture"] .wallpaper { background-image: var(--wall, none); background-size: cover; background-position: center; }
 /* Found, not offered: a sun going down over a grid. */
-[data-wallpaper="arcade"] .wallpaper, .paper-thumb[data-paper="arcade"] {
+[data-wallpaper="arcade"] .desk, .paper-thumb[data-paper="arcade"] .wallpaper {
   background-color: #1a0f2e;
   background-image: radial-gradient(circle at 50% 58%, #ffd23f 0 9%, #ff7a59 9.5% 14%, transparent 14.5%), linear-gradient(#1a0f2e 0%, #5c1f63 52%, #d6407c 66%, #140b24 66.2%);
   background-size: 100% 100%;
 }
-[data-wallpaper="arcade"] .wallpaper::after {
+[data-wallpaper="arcade"] .desk::after, .paper-thumb[data-paper="arcade"] .wallpaper::after {
   content: ""; position: absolute; left: -50%; right: -50%; bottom: 0; height: 34%;
   background-image: linear-gradient(#ff5fb0 2px, transparent 2px), linear-gradient(90deg, #ff5fb0 2px, transparent 2px);
-  background-size: 60px 34px; transform: perspective(240px) rotateX(48deg); transform-origin: bottom; opacity: 0.7;
+  background-size: calc(var(--u) * 2.5) calc(var(--u) * 1.4); transform: perspective(calc(var(--u) * 10)) rotateX(48deg); transform-origin: bottom; opacity: 0.7;
 }
 
 .win-layer {
@@ -784,9 +787,11 @@ dialog::backdrop { background: var(--backdrop); }
 .options label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .options input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .options[data-art] label { padding: 6px 12px; }
-.paper-thumb { width: 56px; height: 36px; flex: none; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1.5px); background-size: 8px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.paper-thumb[data-paper="signal"] { background-image: linear-gradient(160deg, transparent 46%, var(--accent) 47% 52%, transparent 53%); background-size: 100% 100%; }
-.paper-thumb[data-paper="picture"] { background-size: cover; }
+.paper-thumb { position: relative; width: 96px; height: 60px; flex: none; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+/* Drawn this small, lines need more contrast and weight than on the desktop to read. */
+.paper-thumb .wallpaper { --u: 8px; --dot: var(--line-strong); --trace: var(--line-strong); }
+.paper-thumb .traces * { vector-effect: non-scaling-stroke; stroke-width: 1; }
+.paper-thumb .pulses path { stroke-width: 44; stroke-dasharray: 12 88; stroke-dashoffset: 55; opacity: 1; }
 .toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px; font: 500 14px var(--font-ui); cursor: pointer; }
 .toggle input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
 .settings { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -1009,7 +1014,7 @@ dialog::backdrop { background: var(--backdrop); }
     flex-direction: column;
     padding: max(16px, env(safe-area-inset-top)) 16px calc(124px + env(safe-area-inset-bottom));
   }
-  .wallpaper { position: fixed; }
+  .desk { position: fixed; }
   .win-layer { display: contents; }
   .status { display: none; }
   .toasts { top: max(8px, env(safe-area-inset-top)); bottom: auto; z-index: 60; }

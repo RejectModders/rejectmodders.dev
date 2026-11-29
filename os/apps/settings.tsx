@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Confirm } from "../confirm"
 import { found } from "../found"
 import { notes } from "../notes"
@@ -15,6 +15,7 @@ import { resetIcons } from "../shell/icon-positions"
 import { powerItems } from "../shell/power-items"
 import { SHORTCUTS } from "../shell/shortcuts"
 import { Volume } from "../shell/tray"
+import { Wallpaper } from "../shell/wallpaper"
 import { save, STORAGE } from "../storage"
 import { Tabs } from "../tabs"
 import { trash } from "../trash"
@@ -90,7 +91,11 @@ function Appearance() {
         hint={picture ? undefined : "To use your own, draw it in Paint, then choose Set as wallpaper in Pictures."}
         labels={[["signal", "Signal"], ["plain", "Plain"], ["blueprint", "Blueprint"], ["dusk", "Dusk"], ["weave", "Weave"], ["picture", "Your picture"], ["arcade", "Arcade"]]}
         only={(v) => (v === "picture" ? Boolean(picture) : v === "arcade" ? unlocked.includes("arcade") : true)}
-        art={(value) => <span className="paper-thumb" data-paper={value} style={value === "picture" ? { backgroundImage: `url(${picture})` } : undefined} aria-hidden="true" />}
+        art={(value) => (
+          <span className="paper-thumb" data-paper={value} style={value === "picture" ? ({ "--wall": `url(${picture})` } as CSSProperties) : undefined} aria-hidden="true">
+            <Wallpaper />
+          </span>
+        )}
       />
       <Choose pref="icons" legend="Icon size" hint="The desktop and home screen icons." labels={[["small", "Small"], ["medium", "Medium"], ["large", "Large"]]} />
       <Choose pref="text" legend="Text size" hint="The reading text inside pages and the resume." labels={[["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]]} />
