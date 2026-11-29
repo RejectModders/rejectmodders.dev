@@ -8,7 +8,7 @@ The personal site of Liam Henry (RejectModders), built as **RejectOS**: a small 
 - Projects, ventures, resume, timeline and friends as server rendered pages that read without JavaScript.
 - A terminal with its own file system, games, everyday apps (notes, paint, calculator, clock) and a few hidden things.
 - A Photos app with an owner only admin area for uploading albums.
-- Light and dark themes, keyboard and touch support, reduced motion, and no analytics.
+- Light and dark themes, keyboard and touch support, reduced motion, and no analytics unless you turn them on.
 
 ## Set up
 
@@ -61,3 +61,7 @@ LIGHTHOUSE_CLI=/tmp/lighthouse/node_modules/lighthouse/cli/index.js node scripts
 - [Photos and the admin area](docs/admin.md)
 - [Contributing, including adding yourself to the friends list](CONTRIBUTING.md)
 - [Reporting a security problem](SECURITY.md)
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The content is not: the writing, resume, photos, pictures, drawings, names and logos, and everything about the people listed as friends, stay with their owners and may not be reused without permission. If you build on this, replace what is in `content/` and `public/` with your own.
