@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto"
 import { mkdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { inside } from "./config"
+import { galleryAllowed } from "./config"
 
 export interface Photo {
   id: string
@@ -104,11 +104,11 @@ export async function readIndex(dir: string): Promise<GalleryIndex> {
   }
 }
 
-/** Creates the folders and refuses a gallery that resolves (through links) into the app folder. */
+/** Creates the folders and applies the folder rule again with links resolved. */
 export async function prepare(dir: string, app = process.cwd()) {
   await mkdir(join(dir, "photos"), { recursive: true, mode: 0o700 })
   const [real, root] = await Promise.all([realpath(/* turbopackIgnore: true */ dir), realpath(/* turbopackIgnore: true */ app)])
-  if (inside(root, real) || inside(real, root)) throw new GalleryError("GALLERY_DIR resolves into the app folder", 500)
+  if (!galleryAllowed(root, real)) throw new GalleryError("GALLERY_DIR resolves to a folder that cannot hold the gallery", 500)
 }
 
 /** Replaces GALLERY_DIR/<name> whole: write a temporary file, then rename it over the old one. */

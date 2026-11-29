@@ -32,19 +32,27 @@ export function inside(parent: string, child: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
+// Folders of the app that are served to visitors, or thrown away by an install or a build.
+const OFF_LIMITS = ["public", ".next", "node_modules", ".git"]
+
 /**
- * The gallery folder: an absolute path that is neither inside the app folder
- * (a deploy would wipe it, and it must never be served as app files) nor a
- * parent of it. Null when unset or unsafe.
+ * Whether `dir` may hold the gallery. Anywhere may, the app folder's own
+ * subfolders included, except the app folder itself or one above it (the app and
+ * its settings would sit among the photos) and anything in OFF_LIMITS.
  */
+export function galleryAllowed(app: string, dir: string): boolean {
+  if (inside(dir, app)) return false
+  return !inside(app, dir) || !OFF_LIMITS.includes(relative(app, dir).split(sep)[0].toLowerCase())
+}
+
+/** The gallery folder from GALLERY_DIR: an absolute path that may hold it. Null when unset or unsafe. */
 export function galleryDir(env: Env = process.env, app = process.cwd()): string | null {
   const raw = env.GALLERY_DIR?.trim()
   if (!raw || !isAbsolute(raw)) return null
   const dir = resolve(raw)
   // Only compares paths; nothing in the app folder is read, so the build need not trace it.
   const root = resolve(/* turbopackIgnore: true */ app)
-  if (inside(root, dir) || inside(dir, root)) return null
-  return dir
+  return galleryAllowed(root, dir) ? dir : null
 }
 
 const B64URL = /^[A-Za-z0-9_-]+$/
@@ -119,7 +127,7 @@ export function readAdminConfig(env: Env = process.env, app = process.cwd()): Co
   const header = ipHeader(env.ADMIN_CLIENT_IP_HEADER)
   if (!header) return problem("ADMIN_CLIENT_IP_HEADER must name a header your proxy overwrites, not X-Forwarded-For")
   const dir = galleryDir(env, app)
-  if (!dir) return problem("GALLERY_DIR must be an absolute folder outside the app folder")
+  if (!dir) return problem("GALLERY_DIR must be an absolute folder, not the app folder or above it, and not in public, .next, node_modules or .git")
   return { ok: true, config: { hash, secret, totp, origin: allowed, ipHeader: header, dir } }
 }
 

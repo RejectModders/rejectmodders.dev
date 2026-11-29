@@ -8,6 +8,9 @@ tsconfig.tsbuildinfo
 .env*
 !.env.example
 
+# Photos, when GALLERY_DIR points inside the checkout
+/gallery/
+
 # IDE
 .idea/
 

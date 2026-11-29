@@ -26,16 +26,17 @@ For a second factor, run `npm run admin:hash -- --totp` instead. It also
 prints `ADMIN_TOTP_SECRET=...` and an `otpauth://` address to add to an
 authenticator app. The sign in form then asks for the six digit code too.
 
-Never commit these values or put them in a file inside the app folder.
+Never commit these values. A `.env` file in the app folder works, and git ignores it.
 
 ## 2. Set the environment
 
 Set these where the service gets its environment (a systemd unit's
-`EnvironmentFile` outside the app folder, the hosting panel, or similar):
+`EnvironmentFile`, the hosting panel, a `.env` file in the app folder, or
+similar):
 
 | Variable | Value |
 | --- | --- |
-| `GALLERY_DIR` | Absolute path outside the app folder, for example `/srv/rejectmodders/gallery`. Created on the first save. Also set it for `npm run build` (section 9). |
+| `GALLERY_DIR` | Absolute path, for example `/srv/rejectmodders/gallery`, or `/home/container/gallery` inside the site folder. Created on the first save. Also set it for `npm run build` (section 9). |
 | `ADMIN_PASSWORD_HASH` | From step 1. |
 | `ADMIN_SESSION_SECRET` | From step 1. |
 | `ADMIN_TOTP_SECRET` | Optional, from `--totp`. |
@@ -58,8 +59,11 @@ sudo chown www-data: /srv/rejectmodders/gallery
 sudo chmod 700 /srv/rejectmodders/gallery
 ```
 
-The app refuses a `GALLERY_DIR` inside the app folder or above it, so a
-deploy never wipes the photos and the photos never mix with app files.
+The folder may be anywhere that updates do not delete, including a subfolder of
+the app folder (git ignores `gallery/` there). The app refuses the app folder
+itself or one above it, and anything in `public`, `.next`, `node_modules` or
+`.git`. If every release gets a folder of its own, keep the gallery outside
+them.
 
 ## 3. Signing in
 
@@ -140,10 +144,9 @@ covers, order), `photos/` (the images, already stripped of location and camera
 data), `settings.json` (status, announcement, playlist) and `posts.json`
 (posts and drafts). **Download a backup** in the admin's Security panel gives
 all of these as one `.tar.gz`, streamed, which Windows File Explorer, macOS
-and `tar -xzf` open. Only regular files inside the folder go in; links are not
-followed, and files you add by hand may be left out (names with spaces or
-accents, very long paths, deeply nested folders). On the server, back up the
-folder itself, for example nightly:
+and `tar -xzf` open. Only those files go in: anything else in the folder is
+left out and links are not followed. On the server, back up the folder itself,
+for example nightly:
 
 ```sh
 tar -czf /backups/gallery-$(date +%F).tar.gz -C /srv/rejectmodders gallery

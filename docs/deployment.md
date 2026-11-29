@@ -11,13 +11,13 @@ The site is one Node process (`next start`) behind a proxy or CDN. There is no d
 
 ## Settings
 
-Everything is optional. Set these where the service gets its environment, outside the app folder, never in the repository.
+Everything is optional. Set these where the service gets its environment, or in a `.env` file in the app folder (git ignores it). Never put them in the repository.
 
 | Variable | What it does |
 |---|---|
 | `GITHUB_TOKEN` | A fine grained token with public read access only, for a higher GitHub rate limit on the Activity page. |
 | `CF_ANALYTICS_TOKEN` | Optional. Counts visits with Cloudflare Web Analytics: in Cloudflare add the site with the manual JavaScript snippet (not automatic setup) and copy its token. Set it for the build too. The Privacy page and security policy change with it. |
-| `GALLERY_DIR` | Absolute folder outside the app folder where photos are kept. Without it Photos is empty and the admin is off. |
+| `GALLERY_DIR` | Absolute folder where photos are kept, somewhere updates do not delete. It may be a subfolder of the app folder; see [admin.md](admin.md). Without it Photos is empty and the admin is off. |
 | `ADMIN_PASSWORD_HASH` | From `npm run admin:hash`. |
 | `ADMIN_SESSION_SECRET` | From `npm run admin:hash`. |
 | `ADMIN_TOTP_SECRET` | Optional second factor, from `npm run admin:hash -- --totp`. |
@@ -31,7 +31,7 @@ Read [admin.md](admin.md) before turning the admin on: it covers locking the ori
 Keeping each release in its own folder means the running site is never half built, and going back takes seconds.
 
 ```bash
-version=v2.0.0
+version=v2.0.1
 git clone --depth 1 --branch "$version" https://github.com/RejectModders/rejectmodders.dev.git "releases/$version"
 cd "releases/$version"
 npm ci                      # building needs the development packages
