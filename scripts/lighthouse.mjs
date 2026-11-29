@@ -75,9 +75,15 @@ for (const preset of ["mobile", "desktop"]) {
   for (const path of PAGES) {
     let result
     let wrong = []
-    // A busy machine can slow one run, so a miss is measured again.
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      result = measure(path, preset)
+    // A busy machine can slow one run or lose its trace, so a miss or a failed run is measured again.
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      try {
+        result = measure(path, preset)
+      } catch (error) {
+        if (attempt === ATTEMPTS) throw error
+        console.error(`  attempt ${attempt} gave no result: ${error.message}`)
+        continue
+      }
       wrong = broken(path, result)
       if (!wrong.length) break
     }
