@@ -13,3 +13,7 @@ tsconfig.tsbuildinfo
 
 # IDE
 .idea/
+
+# Playwright
+test-results/
+playwright-report/

@@ -1,0 +1,55 @@
+// Security headers for every response. next.config.ts sends these and the
+// Posture app explains them, from this one list, so the page cannot drift
+// from what the server actually sends.
+const SITE_URL = "https://rejectmodders.dev"
+
+export interface CspDirective {
+  name: string
+  value: string
+  why: string
+}
+
+export function csp(dev: boolean): CspDirective[] {
+  return [
+    { name: "default-src", value: "'self'", why: "Anything not listed below may only come from this site." },
+    {
+      name: "script-src",
+      value: dev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'",
+      why: "Scripts come from this site. Inline scripts are allowed because static pages carry the framework's inline data and the theme script; nonces would force every page to render per request.",
+    },
+    { name: "style-src", value: "'self' 'unsafe-inline'", why: "Styles come from this site; inline styles hold window positions." },
+    { name: "font-src", value: "'self'", why: "Fonts are served from this site, not from a font CDN." },
+    { name: "img-src", value: "'self' data: https://avatars.githubusercontent.com", why: "Images come from this site, plus GitHub avatars on the Friends page." },
+    { name: "connect-src", value: dev ? "'self' ws:" : "'self'", why: "The browser only talks to this site. GitHub data is fetched on the server." },
+    { name: "object-src", value: "'none'", why: "No plugins or embedded objects." },
+    { name: "frame-ancestors", value: "'none'", why: "No other site may put this one in a frame." },
+    { name: "base-uri", value: "'self'", why: "An injected base tag cannot point links elsewhere." },
+    { name: "form-action", value: "'self'", why: "Forms can only submit to this site. There are none today." },
+    { name: "upgrade-insecure-requests", value: "", why: "Any http address is fetched over https." },
+    { name: "report-to", value: "default", why: "Browsers report blocked content to this site." },
+  ]
+}
+
+export interface Header {
+  key: string
+  value: string
+  why: string
+}
+
+export function securityHeaders(dev: boolean): Header[] {
+  return [
+    {
+      key: "Content-Security-Policy",
+      value: csp(dev).map((d) => `${d.name}${d.value ? ` ${d.value}` : ""}`).join("; "),
+      why: "Limits where scripts, styles, images and connections may come from. Each directive is explained below.",
+    },
+    { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload", why: "Browsers only ever use https here, for a year, including subdomains." },
+    { key: "X-Content-Type-Options", value: "nosniff", why: "Files are treated as the type the server says, never guessed." },
+    { key: "X-Frame-Options", value: "DENY", why: "Older browsers get the same no framing rule as frame-ancestors." },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin", why: "Other sites see only the domain you came from, never the full address." },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()", why: "The site cannot ask for camera, microphone, location, payment or USB access." },
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin", why: "Pages opened from other sites cannot reach into this one." },
+    { key: "Cross-Origin-Resource-Policy", value: dev ? "cross-origin" : "same-origin", why: "Other sites cannot embed this site's files." },
+    { key: "Reporting-Endpoints", value: `default="${SITE_URL}/api/csp-report"`, why: "Where browsers send reports of blocked content." },
+  ]
+}

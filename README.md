@@ -1,92 +1,50 @@
 # rejectmodders.dev
 
-My personal site. Built with Next.js, Tailwind CSS, and TypeScript.
+My personal site: RejectOS, a small operating system that runs in the browser. Every app is a real page with its own address, rendered on the server and opened as a window.
 
----
+## Run it
+
+```bash
+npm ci
+npm run dev        # http://localhost:3001
+npm run build
+npm run lint
+npm run typecheck
+npm run test:e2e   # builds, then runs the Playwright suites headless
+```
+
+Node 22 or newer.
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `content/` | Every fact on the site: profile, projects, ventures, skills, timeline, games, friends |
+| `lib/registry.ts` | Routes, titles, descriptions, the launcher index and the file system, derived from `content/` |
+| `app/(os)/` | One folder per app; each page renders its content inside a window |
+| `os/` | The shell: window manager, status line, launcher, phone home screen, settings |
+| `tests/` | Playwright: `unit/` for content rules, `e2e/` for the desktop and phone shells |
 
 ## Adding yourself to the friends list
 
-Think you belong on this page? If we actually know each other, open a pull request and add yourself. Here's exactly how.
+If we actually know each other, open a pull request that adds you to `content/friends.json`:
 
-### 1. Fork & clone
-
-```bash
-git clone https://github.com/<your-username>/rejectmodders.dev.git
-cd rejectmodders.dev
-```
-
-### 2. Install dependencies
-
-```bash
-npm install
-```
-
-### 3. Edit `data/friends.json`
-
-Add a new object to the array. All fields except `name` and `isGF` are optional - just set anything you don't have to `null`.
-
-```jsonc
+```json
 {
-  "name": "Your Name",        // required - whatever you go by
-  "isGF": false,              // always false unless you're Amanda
-  "discord": "123456789",     // user ID  or  full URL
-  "github": "your-username",  // username or  full URL
-  "twitter": "your-handle",   // handle   or  full URL
-  "website": "https://...",   // full URL
-  "youtube": "your-handle",   // handle   or  full URL
-  "email": "you@example.com", // plain address
-  "avatar": null              // see below
+  "name": "Your Name",
+  "isGF": false,
+  "github": "https://github.com/your-username",
+  "twitter": null,
+  "website": "https://your.site",
+  "youtube": null,
+  "avatar": null
 }
 ```
 
-#### Avatar - auto-resolution
+Only public links go here; email addresses and Discord ids are not published. With `avatar` left as `null` your GitHub picture is used. For your own image, add it to `public/friends/` and set `"avatar": "/friends/yourname.png"`.
 
-You don't need to set an avatar at all. If `"avatar"` is `null`, the site automatically tries to find one in this order:
+Run `npm run dev`, open http://localhost:3001/friends to check your card, then open the pull request against `main`.
 
-| Priority | Source | What's needed |
-|---|---|---|
-| 1 | **Explicit `avatar` field** | Any direct image URL - always wins if set |
-| 2 | **GitHub** | Fill in `"github"` - pulls `github.com/<username>.png`, no API key |
-| 3 | **Twitter / X** | Fill in `"twitter"` - fetched via unavatar.io, no API key |
-| 4 | **Gravatar** | Fill in `"email"` - only resolves if you have a custom Gravatar set up |
-| 5 | **YouTube** | Fill in `"youtube"` - requires a `YOUTUBE_API_KEY` env var on the server |
-| 6 | Fallback icon | Shown if nothing above resolves |
+## Security
 
-So in most cases just filling in `"github"` is enough and you're done. If you'd rather use something custom:
-
-- **Local image** - drop the file in `public/friends/yourname.png` (`.jpg` / `.gif` also work) and set `"avatar": "/friends/yourname.png"`
-- **Remote URL** - set `"avatar": "https://..."` directly and it'll be used as-is, no lookups happen
-
-### 4. Run locally to double-check
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000/friends](http://localhost:3000/friends) and make sure your card looks right.
-
-### 5. Open the PR
-
-Commit your changes and push to your fork, then open a pull request against `main` on this repo.
-
-```bash
-git checkout -b add-yourname
-git add data/friends.json public/friends/   # include any image you added
-git commit -m "friends: add YourName"
-git push origin add-yourname
-```
-
-Then head to [github.com/RejectModders/rejectmodders.dev](https://github.com/RejectModders/rejectmodders.dev) and open a PR from your fork.
-
----
-
-## Tech stack
-
-| Thing | What |
-|---|---|
-| Framework | [Next.js 15](https://nextjs.org) (App Router) |
-| Styling | [Tailwind CSS v4](https://tailwindcss.com) |
-| Components | [shadcn/ui](https://ui.shadcn.com) |
-| Animations | [Framer Motion](https://framer.com/motion) |
-| Deployment | Self-hosted |
-
+Found a problem? See [security.txt](https://rejectmodders.dev/.well-known/security.txt) or email liam@rejectmodders.dev.

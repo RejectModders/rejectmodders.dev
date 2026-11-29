@@ -1,0 +1,132 @@
+import { expect, focused, historyLength, live, test, win } from "./helpers"
+
+test.describe("a URL is a window", () => {
+  test("server HTML holds the content with one h1, a title and a canonical", async ({ request }) => {
+    for (const [path, h1] of [["/", "Liam"], ["/projects", "Projects"], ["/projects/vulnradar", "VulnRadar"], ["/about", "About"]]) {
+      const res = await request.get(path)
+      expect(res.status()).toBe(200)
+      const html = await res.text()
+      expect(html.match(/<h1[\s>]/g)?.length, `${path} h1 count`).toBe(1)
+      expect(html).toContain(h1)
+      expect(html).toMatch(/<title>[^<]+<\/title>/)
+      expect(html).toContain(`<link rel="canonical" href="https://rejectmodders.dev${path === "/" ? "" : path}"`)
+    }
+  })
+
+  test("works with JavaScript turned off", async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false })
+    const page = await ctx.newPage()
+    await page.goto("/projects/vulnradar")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("VulnRadar")
+    await page.getByRole("link", { name: "Projects", exact: true }).first().click()
+    await expect(page).toHaveURL(/\/projects$/)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects")
+    await ctx.close()
+  })
+
+  test("opening an app pushes and keeps the first window open", async ({ page, errors }) => {
+    void errors
+    await page.goto("/")
+    await live(page)
+    const before = await historyLength(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await expect(page).toHaveURL(/\/projects$/)
+    await expect(win(page, "/projects")).toBeVisible()
+    await expect(win(page, "/")).toBeVisible()
+    await expect(focused(page)).toHaveAttribute("data-win", "/projects")
+    await expect(page).toHaveTitle("Projects | RejectModders")
+    expect(await historyLength(page)).toBe(before + 1)
+  })
+
+  test("focus changes replace the URL and keep scroll", async ({ page, errors }) => {
+    void errors
+    await page.goto("/")
+    await live(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await expect(win(page, "/projects")).toBeVisible()
+    const body = win(page, "/projects").locator(".win-body")
+    await body.evaluate((el) => (el.scrollTop = 300))
+    const length = await historyLength(page)
+
+    await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Home/ }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveTitle(/Liam \(RejectModders\)/)
+    await expect(focused(page)).toHaveAttribute("data-win", "/")
+
+    await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Projects/ }).click()
+    await expect(page).toHaveURL(/\/projects$/)
+    expect(await historyLength(page)).toBe(length)
+    expect(await body.evaluate((el) => el.scrollTop)).toBe(300)
+  })
+
+  test("a link to an open window focuses it instead of loading it again", async ({ page, errors }) => {
+    void errors
+    await page.goto("/projects")
+    await live(page)
+    await page.getByRole("link", { name: "VulnRadar", exact: true }).first().click()
+    await expect(page).toHaveURL(/\/projects\/vulnradar$/)
+    const length = await historyLength(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Projects" }).click()
+    await expect(page).toHaveURL(/\/projects$/)
+    await expect(focused(page)).toHaveAttribute("data-win", "/projects")
+    expect(await historyLength(page)).toBe(length)
+    await expect(page.locator(".win")).toHaveCount(2)
+  })
+
+  test("Back and Forward move focus between windows", async ({ page, errors }) => {
+    void errors
+    await page.goto("/")
+    await live(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "About" }).click()
+    await expect(page).toHaveURL(/\/about$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(focused(page)).toHaveAttribute("data-win", "/")
+    await expect(win(page, "/about")).toBeAttached()
+    await page.goForward()
+    await expect(page).toHaveURL(/\/about$/)
+    await expect(focused(page)).toHaveAttribute("data-win", "/about")
+  })
+
+  test("closing a window hands the URL to the next one", async ({ page, errors }) => {
+    void errors
+    await page.goto("/")
+    await live(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Contact" }).click()
+    await expect(win(page, "/contact")).toBeVisible()
+    await page.getByRole("button", { name: "Close Contact" }).click()
+    await expect(win(page, "/contact")).toHaveCount(0)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(focused(page)).toHaveAttribute("data-win", "/")
+    await expect(page.getByRole("status").or(page.locator("[aria-live=polite]"))).toHaveText("Closed Contact")
+  })
+
+  test("a refresh restores the other windows minimised behind the URL's window", async ({ page, errors }) => {
+    void errors
+    await page.goto("/")
+    await live(page)
+    await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Resume" }).click()
+    await expect(win(page, "/resume")).toBeVisible()
+    await page.waitForTimeout(600)
+    await page.reload()
+    await live(page)
+    await expect(focused(page)).toHaveAttribute("data-win", "/resume")
+    const tabs = page.getByRole("navigation", { name: "Open windows" })
+    await expect(tabs.getByRole("button", { name: /Home.*minimised/ })).toBeVisible()
+    await tabs.getByRole("button", { name: /Home/ }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(win(page, "/")).toBeVisible()
+  })
+
+  test("unknown paths open a 404 window inside the shell", async ({ page, request }) => {
+    expect((await request.get("/no/such/file")).status()).toBe(404)
+    expect((await request.get("/projects/not-a-project")).status()).toBe(404)
+    await page.goto("/no/such/file")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("No such file")
+    await expect(page.locator(".status")).toBeVisible()
+  })
+
+  test("removed pages answer 410", async ({ request }) => {
+    for (const path of ["/admin", "/spotify", "/500-test"]) expect((await request.get(path)).status()).toBe(410)
+  })
+})

@@ -1,0 +1,28 @@
+import type { NextConfig } from "next"
+import { securityHeaders } from "./lib/headers"
+
+const dev = process.env.NODE_ENV !== "production"
+
+const nextConfig: NextConfig = {
+  // No page uses next/image, so the optimizer endpoint stays off.
+  images: { unoptimized: true },
+  poweredByHeader: false,
+  devIndicators: false,
+  // The preview tunnels used during development.
+  allowedDevOrigins: ["sandbox.rejectmodders.dev", "sandbox.vulnradar.dev"],
+  async headers() {
+    return [
+      { source: "/(.*)", headers: securityHeaders(dev).map(({ key, value }) => ({ key, value })) },
+      {
+        source: "/api/(.*)",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: dev ? "*" : "https://rejectmodders.dev" },
+          { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type" },
+        ],
+      },
+    ]
+  },
+}
+
+export default nextConfig

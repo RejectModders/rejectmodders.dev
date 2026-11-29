@@ -1,0 +1,154 @@
+// Types for every record under content/. Pages, the sitemap, the launcher,
+// the file system and the terminal all read these records through
+// lib/registry.ts, so a fact is written once.
+
+/** Calendar date, YYYY-MM-DD. Used for sitemap lastmod, never build time. */
+export type IsoDate = `${number}-${number}-${number}`
+
+export interface ExternalLink {
+  label: string
+  href: string
+}
+
+export interface FocusArea {
+  title: string
+  body: string
+  link: ExternalLink
+}
+
+export interface Profile {
+  name: string
+  alternateName: string
+  role: string
+  /** One line under the name on Home. */
+  tagline: string
+  location: { region: string; country: string; display: string }
+  email: string
+  status: { label: string; detail: string }
+  startedCoding: string
+  languages: string[]
+  bio: string[]
+  now: string[]
+  focus: FocusArea[]
+  links: {
+    github: string
+    discord: string
+    wakatime: string
+    site: string
+    repo: string
+  }
+  responseTime: string
+  updated: IsoDate
+}
+
+export interface TimelineEntry {
+  period: string
+  title: string
+  body: string
+  /** Internal URL the entry points to, checked by the loader. */
+  href?: string
+}
+
+export type ProjectStatus = "active" | "released" | "maintained" | "archived"
+export type ProjectCategory = "security" | "discord" | "games" | "web"
+
+export interface PackageRef {
+  registry: "npm" | "PyPI"
+  name: string
+  version: string
+  href: string
+}
+
+export interface Project {
+  slug: string
+  name: string
+  summary: string
+  description: string[]
+  highlights: string[]
+  category: ProjectCategory
+  status: ProjectStatus
+  languages: string[]
+  license?: string
+  started: string
+  venture?: string
+  links: { repo?: string; live?: string; docs?: string }
+  packages?: PackageRef[]
+  featured?: boolean
+  updated: IsoDate
+}
+
+export interface Venture {
+  slug: string
+  name: string
+  role: string
+  period: string
+  current: boolean
+  summary: string
+  description: string[]
+  links: ExternalLink[]
+  updated: IsoDate
+}
+
+export type SkillLevel = "daily" | "comfortable" | "working" | "learning"
+
+export interface Skill {
+  name: string
+  level?: SkillLevel
+  /** Project slugs that show the skill in use. */
+  evidence?: string[]
+}
+
+export interface SkillGroup {
+  title: string
+  summary: string
+  skills: Skill[]
+}
+
+export interface PullRequest {
+  title: string
+  href: string
+  merged: IsoDate
+}
+
+export interface Contribution {
+  repo: string
+  href: string
+  summary: string
+  pulls: PullRequest[]
+}
+
+export interface Hire {
+  status: string
+  summary: string
+  roles: string[]
+  strengths: string[]
+  howToReach: string
+  updated: IsoDate
+}
+
+export interface Resume {
+  headline: string
+  summary: string
+  updated: IsoDate
+}
+
+export interface Game {
+  slug: string
+  name: string
+  summary: string
+  howToPlay: string
+  keyboard: string
+  touch: string
+  updated: IsoDate
+}
+
+/** Public fields only. Email and Discord ids never reach the site. */
+export interface Friend {
+  name: string
+  isGF: boolean
+  github: string | null
+  twitter: string | null
+  website: string | null
+  youtube: string | null
+  avatar: string | null
+}
