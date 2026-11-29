@@ -134,7 +134,7 @@ export async function publicPosts(): Promise<Post[]> {
 export const hasPublishedPosts = async () => (await published()).length > 0
 
 /** The paragraphs and headings of a post. A heading ends with its line, blank line or not. */
-export const blocks = (body: string) => body.replace(/^##? .*$/gm, "\n$&\n").split(/\n{2,}/).filter(Boolean)
+export const blocks = (body: string) => body.replace(/^##? .*$/gm, "\n$&\n").split(/\n{2,}/).map((block) => block.trim()).filter(Boolean)
 
 /** The first paragraph as plain text, for descriptions and search results. */
 export function summary(body: string, max = 160): string {
