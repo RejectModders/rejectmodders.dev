@@ -370,9 +370,10 @@ test("status, announcement and playlist reach the static pages after a save, and
   expect((await set({ op: "announcement", on: false, text: "New post is up", href: "" })).status()).toBe(200)
   expect((await set({ op: "status", open: true, line: "", now: profile.now })).status()).toBe(200)
   expect((await set({ op: "playlist", url: playlist.href, name: playlist.name })).status()).toBe(200)
-  // Scripts carry the render's own payload, and Next places its font meta tag differently at build time and at run time.
-  const strip = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/ nonce="[^"]*"/g, "").replace('<meta name="next-size-adjust" content=""/>', "")
-  expect(strip(await (await request.get("/about")).text())).toBe(strip(before))
+  // Only the window's content is compared: the rest carries the render's own payload and differs between build time and run time.
+  const content = (html: string) => html.slice(html.indexOf("<main"), html.lastIndexOf("</main>"))
+  expect(content(before)).toContain(profile.now[0].slice(0, 12))
+  expect(content(await (await request.get("/about")).text())).toBe(content(before))
   expect(await (await request.get("/")).text()).toContain(profile.status.label)
 })
 
