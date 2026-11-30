@@ -150,16 +150,25 @@ test("robots, security.txt, the manifest and the icons are in order", async ({ r
   expect(missing.status()).toBe(404)
 })
 
-test("no page shows an address that a proxy's email obfuscation would rewrite", async ({ request }) => {
+test("no page shows an address that a proxy's email obfuscation would rewrite", async ({ page, request }) => {
   for (const { url } of await sitemap(request)) {
     const path = new URL(url).pathname
-    const body = (await (await request.get(path)).text())
-      .replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, "")
-      .split(/<body[^>]*>/)[1]
-    // Cloudflare leaves scripts and attributes alone, except where a link points.
-    const text = body.split(/<script[^>]*>[\s\S]*?<\/script>/).join(" ")
-    const links = [...text.matchAll(/<a\s[^>]*href="([^"]*)"/g)].map((m) => m[1]).filter((href) => href.startsWith("mailto:"))
-    const words = text.split(/<[^>]*>/).join(" ").match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []
-    expect([...links, ...words], path).toEqual([])
+    const html = await (await request.get(path)).text()
+    // Parsed, never run. Cloudflare leaves marked parts, scripts and attributes alone, except where a link points.
+    const found = await page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, "text/html")
+      const comments = doc.createTreeWalker(doc.body, NodeFilter.SHOW_COMMENT)
+      const starts: Node[] = []
+      while (comments.nextNode()) if (comments.currentNode.textContent === "email_off") starts.push(comments.currentNode)
+      for (const start of starts) {
+        while (start.nextSibling && start.nextSibling.textContent !== "/email_off") start.nextSibling.remove()
+      }
+      doc.querySelectorAll("script, noscript, textarea").forEach((el) => el.remove())
+      const words: string[] = []
+      const text = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+      while (text.nextNode()) words.push(...(text.currentNode.textContent?.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []))
+      return [...words, ...[...doc.querySelectorAll('a[href^="mailto:"]')].map((a) => a.getAttribute("href")!)]
+    }, html)
+    expect(found, path).toEqual([])
   }
 })
