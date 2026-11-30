@@ -1121,8 +1121,8 @@ dialog::backdrop { background: var(--backdrop); }
   .web-address { height: 44px; }
   .places a { min-height: 44px; }
 
-  /* The Home window's words stay in the page for reading aloud and for search
-     engines; the home screen and its widgets are what shows. */
+  /* The home screen and its widgets stand in for the Home window. Its words
+     stay in the page's HTML, and its name and heading are still read aloud. */
   .win[data-app="home"], .win[data-app="home"][data-mode] { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
   .win[data-app="home"] .win-bar, .win[data-app="home"] .home-id img { display: none; }
   .win[data-app="home"] .win-body { overflow: hidden; }

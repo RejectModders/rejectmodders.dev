@@ -397,6 +397,30 @@ for (const [name, use] of [["768", tablet], ["1024", wideTablet]] as const) {
       await expect.poll(() => projects.evaluate((el) => el.scrollTop)).toBe(200)
     })
 
+    test("a link that swaps the left side moves no other window", async ({ page, errors }) => {
+      void errors
+      await page.route("https://open.spotify.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><p>player</p>" }))
+      await start(page, "/resume")
+      for (const name of ["Music", "Hire"]) {
+        await homeBar(page).click()
+        await icon(page, name).click()
+        await expect(win(page, `/${name.toLowerCase()}`)).toBeVisible()
+      }
+      await split(page, "Hire", "contact")
+      await page.locator("#main").evaluate((main) => {
+        const moved: string[] = []
+        ;(window as unknown as { moved: string[] }).moved = moved
+        new MutationObserver((all) => {
+          for (const m of all) for (const n of m.removedNodes) if (n instanceof HTMLElement && n.matches(".win")) moved.push(n.getAttribute("aria-label") ?? n.dataset.app ?? "window")
+        }).observe(main, { childList: true })
+      })
+      // The resume sits earlier in the page than the app it replaces on the left.
+      await win(page, "/hire").getByRole("link", { name: "Read the resume" }).click()
+      await expect(win(page, "/resume")).toHaveAttribute("data-pane", "a")
+      await expect(win(page, "/contact")).toHaveAttribute("data-pane", "b")
+      expect(await page.evaluate(() => (window as unknown as { moved: string[] }).moved)).toEqual([])
+    })
+
     test("a dismissed search leaves one app", async ({ page, errors }) => {
       void errors
       await start(page, "/about")

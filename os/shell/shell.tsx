@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
-import { Activity, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
+import { Activity, Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { watchSecretKeys } from "../eggs"
 import { useContextMenu, type MenuItem } from "../menu"
 import { notify } from "../notify"
@@ -249,16 +249,20 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
         style={left ? ({ "--split": ratio } as CSSProperties) : undefined}
       >
         {children}
-        {wins.flatMap((w) => [
-          w.node && w.href !== held ? (
-            <Activity key={w.href} mode={w.min ? "hidden" : "visible"}>
-              <WindowFrame win={w} focused={w.href === top && !w.min} z={stack.indexOf(w.href) + 1}>
-                {w.node}
-              </WindowFrame>
-            </Activity>
-          ) : null,
-          w.href === left ? <Divider key="divider" /> : null,
-        ])}
+        {/* The divider lives with the left app, so a change of sides never moves a window: a moved one loses
+            its scroll position, and the music player starts again. */}
+        {wins.map((w) => (
+          <Fragment key={w.href}>
+            {w.node && w.href !== held ? (
+              <Activity mode={w.min ? "hidden" : "visible"}>
+                <WindowFrame win={w} focused={w.href === top && !w.min} z={stack.indexOf(w.href) + 1}>
+                  {w.node}
+                </WindowFrame>
+              </Activity>
+            ) : null}
+            {w.href === left ? <Divider /> : null}
+          </Fragment>
+        ))}
       </main>
       {icons}
       <HomeBar />
