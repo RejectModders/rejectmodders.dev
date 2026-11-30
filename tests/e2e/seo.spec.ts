@@ -149,3 +149,17 @@ test("robots, security.txt, the manifest and the icons are in order", async ({ r
   const missing = await request.get("/og/nothing.png")
   expect(missing.status()).toBe(404)
 })
+
+test("no page shows an address that a proxy's email obfuscation would rewrite", async ({ request }) => {
+  for (const { url } of await sitemap(request)) {
+    const path = new URL(url).pathname
+    const body = (await (await request.get(path)).text())
+      .replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, "")
+      .split(/<body[^>]*>/)[1]
+    // Cloudflare leaves scripts and attributes alone, except where a link points.
+    const text = body.split(/<script[^>]*>[\s\S]*?<\/script>/).join(" ")
+    const links = [...text.matchAll(/<a\s[^>]*href="([^"]*)"/g)].map((m) => m[1]).filter((href) => href.startsWith("mailto:"))
+    const words = text.split(/<[^>]*>/).join(" ").match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []
+    expect([...links, ...words], path).toEqual([])
+  }
+})

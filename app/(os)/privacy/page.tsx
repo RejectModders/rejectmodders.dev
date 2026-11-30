@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Ext, Header } from "@/components/content"
+import { EmailLink } from "@/components/email"
 import { profile } from "@/content/profile"
 import { analyticsToken } from "@/lib/analytics"
 import { pageMetadata } from "@/lib/seo"
@@ -71,7 +72,7 @@ export default function Privacy() {
         <section aria-labelledby="p-contact">
           <h2 id="p-contact">Contact</h2>
           <p>
-            Questions about this page: <a href={`mailto:${profile.email}`}>{profile.email}</a>. How the site protects its
+            Questions about this page: <EmailLink address={profile.email} />. How the site protects its
             visitors is explained in <Link href="/security" prefetch={false}>Security posture</Link>, and the source is in{" "}
             <Ext href={profile.links.repo}>the site repository</Ext>.
           </p>

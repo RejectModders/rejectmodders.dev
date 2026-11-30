@@ -1,4 +1,5 @@
 import { Ext, Header, Socials } from "@/components/content"
+import { EmailLink, EmailText } from "@/components/email"
 import { profile } from "@/content/profile"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
@@ -25,9 +26,9 @@ export default function Contact() {
             <li key={w.title} className="card">
               <div className="card-top"><Icon name={w.icon} size={20} /></div>
               <h2 className="card-title">{w.title}</h2>
-              <p>{w.body}</p>
+              <p>{w.href.startsWith("mailto:") ? <EmailText>{w.body}</EmailText> : w.body}</p>
               {w.href.startsWith("mailto:") ? (
-                <a href={w.href} className={i === 0 ? "btn btn-primary" : "btn"}>{w.label}</a>
+                <EmailLink address={profile.email} label={w.label} className={i === 0 ? "btn btn-primary" : "btn"} />
               ) : (
                 <Ext href={w.href} className="btn">{w.label}</Ext>
               )}

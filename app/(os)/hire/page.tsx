@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Header } from "@/components/content"
+import { EmailLink } from "@/components/email"
 import { hire } from "@/content/hire"
 import { profile } from "@/content/profile"
 import { siteSettings } from "@/lib/gallery/settings"
@@ -31,7 +32,7 @@ export default async function Hire() {
           <h2 id="reach">Next step</h2>
           <p>{hire.howToReach}</p>
           <p className="row" style={{ marginTop: 16 }}>
-            <a href={`mailto:${profile.email}`} className="btn btn-primary">Email {profile.email}</a>
+            <EmailLink address={profile.email} label={`Email ${profile.email}`} className="btn btn-primary" />
             <Link href="/resume" className="btn">Read the resume</Link>
           </p>
         </section>
