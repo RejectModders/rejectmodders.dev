@@ -8,8 +8,8 @@ import { useContextMenu } from "../menu"
 import { useNotices } from "../notify"
 import { setPrefs, usePrefs, type ThemePref } from "../prefs"
 import { useFlyout } from "../flyout"
-import { formatDate, formatTime } from "../time"
-import { clearLayout, getState, useOs, wm, type Win } from "../wm/store"
+import { formatDate, formatTime, statusTime } from "../time"
+import { clearLayout, getState, useOs, wm, type Layout, type Win } from "../wm/store"
 import { powerItems } from "./power-items"
 import { Preview } from "./preview"
 import { openSettings } from "../settings-section"
@@ -19,8 +19,9 @@ const nextTheme: Record<ThemePref, ThemePref> = { system: "light", light: "dark"
 const themeIcon: Record<ThemePref, IconName> = { system: "contrast", light: "sun", dark: "moon" }
 const PREVIEW_DELAY = 400
 
-function Clock({ onClick, open }: { onClick: (e: React.MouseEvent<HTMLElement>) => void; open: boolean }) {
+function Clock({ onClick, open, shell }: { onClick: (e: React.MouseEvent<HTMLElement>) => void; open: boolean; shell: Layout }) {
   const { clock, seconds, date } = usePrefs()
+  const day = shell === "tablet"
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     const tick = () => setNow(new Date())
@@ -33,8 +34,9 @@ function Clock({ onClick, open }: { onClick: (e: React.MouseEvent<HTMLElement>) 
   }, [seconds])
   return (
     <button type="button" className="st-btn st-clock" aria-haspopup="dialog" aria-expanded={open} title="Calendar" onClick={onClick}>
-      <time>{now ? formatTime(now, clock, seconds === "on") : ""}</time>
-      {date === "on" && <span>{now && formatDate(now, { day: "numeric", month: "short" })}</span>}
+      <time>{now ? (shell === "desktop" ? formatTime : statusTime)(now, clock, seconds === "on") : ""}</time>
+      {/* A tablet always has the day beside the time; elsewhere it is a setting. */}
+      {(date === "on" || day) && <span className="st-date">{now && formatDate(now, { weekday: day ? "short" : undefined, day: "numeric", month: "short" })}</span>}
       <span className="sr-only">, open the calendar</span>
     </button>
   )
@@ -52,6 +54,8 @@ function windowItems(w: Win) {
 }
 
 export function StatusLine() {
+  const layout = useOs((s) => s.layout)
+  const touch = layout !== "desktop"
   const wins = useOs((s) => s.wins)
   const stack = useOs((s) => s.stack)
   const prefs = usePrefs()
@@ -91,12 +95,14 @@ export function StatusLine() {
     </button>
   )
 
+  const clock = <Clock open={flyout.open === "calendar"} onClick={flyout.toggle("calendar")} shell={layout} />
+
   return (
     <footer
       className="status"
-      aria-label="Taskbar"
+      aria-label={touch ? "Status bar" : "Taskbar"}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(".st-tab, .flyout")) return
+        if (touch || (e.target as Element).closest(".st-tab, .flyout")) return
         openMenu(e, [
           { label: "Task Manager", onSelect: () => wm.go("/tasks") },
           { label: "Show desktop", disabled: !wins.length, onSelect: () => wm.minimiseAll() },
@@ -106,6 +112,7 @@ export function StatusLine() {
         ])
       }}
     >
+      {touch && clock}
       <button type="button" className="st-btn st-mark" onClick={() => wm.setLauncher(true)} aria-label="RejectOS menu, search apps" aria-haspopup="dialog">
         <Mark size={18} />
         <span className="st-label">RejectOS</span>
@@ -181,7 +188,7 @@ export function StatusLine() {
         {tray("volume", silent ? "RejectOS sounds are off" : `RejectOS volume ${prefs.volume} percent`, silent ? "mute" : "volume")}
         <button
           type="button"
-          className="st-btn"
+          className="st-btn st-theme"
           aria-label={`Theme: ${prefs.theme}. Switch to ${nextTheme[prefs.theme]}`}
           title={`Theme: ${prefs.theme}`}
           onClick={() => setPrefs({ theme: nextTheme[prefs.theme] })}
@@ -189,10 +196,10 @@ export function StatusLine() {
           <Icon name={themeIcon[prefs.theme]} size={16} />
         </button>
         {tray("notices", unread ? `Notifications, ${unread} new` : "Notifications", "bell", unread > 0 && <span className="st-badge" aria-hidden="true">{unread}</span>)}
-        <Clock open={flyout.open === "calendar"} onClick={flyout.toggle("calendar")} />
+        {!touch && clock}
         <button
           type="button"
-          className="st-btn"
+          className="st-btn st-power"
           aria-label="Power"
           title="Power"
           aria-haspopup="menu"

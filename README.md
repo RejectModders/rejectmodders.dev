@@ -4,7 +4,8 @@ The personal site of Liam Henry (RejectModders), built as **RejectOS**: a small 
 
 ![The RejectOS desktop with the Home, Projects and Terminal windows open](public/screenshot.png)
 
-- A desktop with windows, a taskbar, a start menu, drag selection and right click menus, and a home screen on phones.
+- A desktop with windows, a taskbar, a start menu, drag selection and right click menus.
+- On phones and tablets, a status bar, home screens you swipe between, a dock and full screen apps; a tablet can show two apps side by side.
 - Projects, ventures, resume, timeline and friends as server rendered pages that read without JavaScript.
 - A terminal with its own file system, games, everyday apps (notes, paint, calculator, clock) and a few hidden things.
 - A Photos app with an owner only admin area for uploading albums.
@@ -39,7 +40,7 @@ npx playwright install chromium firefox webkit   # once
 npm run test:e2e                                 # builds, then runs every suite headless
 ```
 
-`npm run test:e2e` runs the unit tests, the desktop and phone suites in Chromium, Firefox and WebKit, key flows at phone, tablet and desktop widths in all three, and axe on every app in both themes. The specs start their own server on port 3100; set `E2E_PORT` if something else is using it. To run one part of the suite after `npm run build`:
+`npm run test:e2e` runs the unit tests, the desktop, phone and tablet suites in Chromium, Firefox and WebKit, key flows at phone, tablet and desktop widths in all three, and axe on every app in both themes. The specs start their own server on port 3100; set `E2E_PORT` if something else is using it. To run one part of the suite after `npm run build`:
 
 ```bash
 npx playwright test --project=desktop seo

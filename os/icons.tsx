@@ -22,6 +22,7 @@ const paths = {
   user: "M9 2h6v2H9zm0 8h6v2H9zm6-6h2v6h-2zM7 4h2v6H7zM4 18h2v4H4zm14 0h2v4h-2zM8 14h8v2H8zm-2 2h2v2H6zm10 0h2v2h-2z",
   users: "M5 2h6v2H5zm10 0h4v2h-4zM5 10h6v2H5zm10 0h4v2h-4zm4-6h2v6h-2zm-8 0h2v6h-2zM3 4h2v6H3zM0 18h2v4H0zm14 0h2v4h-2zm8 0h2v4h-2zM4 14h8v2H4zm12 0h4v2h-4zM2 16h2v2H2zm10 0h2v2h-2zm8 0h2v2h-2z",
   // Drawn for RejectOS on the same grid
+  columns: "M4 4h16v2H4zm0 14h16v2H4zM4 6h2v12H4zm14 0h2v12h-2zm-7 0h2v12h-2z",
   minus: "M5 11h14v2H5z",
   maximise: "M4 4h16v2H4zm0 4h16v2H4zm0 10h16v2H4zM4 6h2v12H4zm14 0h2v12h-2z",
   restore: "M8 3h12v2H8zm10 2h2v10h-2zM8 5h2v3H8zM4 8h12v2H4zm0 2h2v10H4zm10 0h2v10h-2zM6 18h8v2H6z",

@@ -68,7 +68,10 @@
 .g-pad { display: none; grid-template-areas: ". up ." "left down right"; grid-template-columns: repeat(3, 64px); gap: 8px; justify-content: center; }
 .g-pad[data-keys="2"] { grid-template-areas: "up down"; grid-template-columns: repeat(2, 108px); }
 .g-pad .btn { min-height: 44px; font-size: 20px; touch-action: manipulation; }
-@media (pointer: coarse), (max-width: 767px) {
+@media (pointer: coarse) {
+  .g-pad { display: grid; }
+}
+@container win (max-width: 600px) {
   .g-pad { display: grid; }
 }
 

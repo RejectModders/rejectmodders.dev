@@ -1,17 +1,18 @@
 import { expect, live, test, win } from "./helpers"
 
 test.describe("phone shell", () => {
-  test("home screen shows the card, the app grid and the dock without sideways scroll", async ({ page, errors }) => {
+  test("home screen shows the identity widget, the app grid and the dock without sideways scroll", async ({ page, errors }) => {
     void errors
     await page.goto("/")
     await live(page)
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Liam Henry")
+    await expect(page.locator(".widget-id")).toContainText("RejectModders, Missouri")
     await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
     await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Skills" })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test("an app opens full screen and Back closes it", async ({ page, errors }) => {
+  test("an app opens full screen and Home closes it", async ({ page, errors }) => {
     void errors
     await page.goto("/")
     await live(page)
@@ -22,7 +23,7 @@ test.describe("phone shell", () => {
     const box = (await about.boundingBox())!
     expect(box.width).toBe(390)
 
-    await about.getByRole("button", { name: "Back" }).click()
+    await about.getByRole("button", { name: "Home" }).click()
     await expect(page).toHaveURL(/\/$/)
     await expect(win(page, "/about")).toHaveCount(0)
     await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
@@ -39,12 +40,12 @@ test.describe("phone shell", () => {
     await expect(win(page, "/projects")).toHaveCount(0)
   })
 
-  test("a deep link opens the app, and Back goes to the home screen", async ({ page, errors }) => {
+  test("a deep link opens the app, and Home goes to the home screen", async ({ page, errors }) => {
     void errors
     await page.goto("/contact")
     await live(page)
     await expect(win(page, "/contact")).toBeVisible()
-    await win(page, "/contact").getByRole("button", { name: "Back" }).click()
+    await win(page, "/contact").getByRole("button", { name: "Home" }).click()
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Liam")
   })
@@ -67,16 +68,17 @@ test.describe("phone shell", () => {
     await expect(frame.getByRole("log")).toContainText("cat about.md ^C")
   })
 
-  test("music keeps playing after Back", async ({ page, errors }) => {
+  test("music keeps playing after Home", async ({ page, errors }) => {
     void errors
     await page.route("https://open.spotify.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><p>player</p>" }))
     await page.goto("/")
     await live(page)
+    await page.getByRole("button", { name: "Screen 2, Apps and games" }).tap()
     await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Music", exact: true }).tap()
     const frame = page.locator("iframe.player-frame")
     await expect(frame).toBeVisible()
     await frame.evaluate((el) => (el.dataset.same = "yes"))
-    await win(page, "/music").getByRole("button", { name: "Back" }).tap()
+    await win(page, "/music").getByRole("button", { name: "Home" }).tap()
     await expect(page).toHaveURL(/\/$/)
     await expect(frame).toBeHidden()
     await expect(frame).toHaveAttribute("data-same", "yes")

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
-import { Activity, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
+import { Activity, Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { watchSecretKeys } from "../eggs"
 import { useContextMenu, type MenuItem } from "../menu"
 import { notify } from "../notify"
@@ -10,8 +10,10 @@ import { wallpaperImage } from "../pictures"
 import { apply, getPrefs, setPrefs, usePrefs } from "../prefs"
 import { openSettings } from "../settings-section"
 import { load, save, STORAGE } from "../storage"
-import { getState, restoreLayout, saveLayout, subscribe, useOs, wm, type Layout } from "../wm/store"
+import { getState, paneOf, restoreLayout, saveLayout, subscribe, useOs, wm, type Layout } from "../wm/store"
+import { Divider } from "../wm/divider"
 import { WindowFrame } from "../wm/window-frame"
+import { HomeBar } from "./home-bar"
 import { ICONS, moveIcons, placeIcons, resetIcons } from "./icon-positions"
 import { useScreensaver } from "./idle"
 import { linkItems } from "./link-items"
@@ -31,7 +33,9 @@ const loadLauncher = () => import("./launcher")
 const Shortcuts = dynamic(() => import("./shortcuts").then((m) => m.Shortcuts), { ssr: false })
 const Toasts = dynamic(() => import("./toasts").then((m) => m.Toasts), { ssr: false })
 
-const layoutFor = (w: number): Layout => (w < 768 ? "phone" : w < 1024 ? "tablet" : "desktop")
+// Which shell shows is decided by media queries in the style sheet alone
+// (globals.css); script reads the answer there, so the two cannot disagree.
+const shellNow = () => (getComputedStyle(document.documentElement).getPropertyValue("--shell").trim() || "desktop") as Layout
 
 function normalise(pathname: string) {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
@@ -54,6 +58,10 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
   const power = useOs((s) => s.power)
   const ready = useOs((s) => s.ready)
   const held = useOs((s) => s.held)
+  const touch = useOs((s) => s.layout !== "desktop")
+  // The left window of a split in front, which the divider follows.
+  const left = useOs((s) => (s.layout === "tablet" && s.split && paneOf(s, s.split[0]) ? s.split[0] : null))
+  const ratio = useOs((s) => s.ratio)
   const launcher = usePart(loadLauncher, useOs((s) => s.launcher))
   const shortcuts = useEver(useOs((s) => s.shortcuts))
   const idle = useIdle()
@@ -61,7 +69,7 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
   const picture = wallpaperImage.use()
   const [menu, openMenu] = useContextMenu("Desktop")
   const desktop = useRef<HTMLDivElement>(null)
-  useSelection(desktop, { items: ICONS, ignore: ".win, .status, .dock, .menu, .flyout, .toast, dialog", move: moveIcons })
+  useSelection(desktop, { items: ICONS, ignore: ".win, .status, .dock, .homebar, .go-home, .divider, .menu, .flyout, .toast, dialog", move: moveIcons })
   useScreensaver()
   useEffect(watchSecretKeys, [])
 
@@ -76,9 +84,11 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
   }, [])
 
   useEffect(() => {
-    placeIcons()
-    window.addEventListener("resize", placeIcons)
-    return () => window.removeEventListener("resize", placeIcons)
+    // Only the desktop lets icons be moved. Measuring them elsewhere would cost a phone a layout for each one.
+    const place = () => getState().layout === "desktop" && placeIcons()
+    place()
+    window.addEventListener("resize", place)
+    return () => window.removeEventListener("resize", place)
   }, [])
 
   useLayoutEffect(() => {
@@ -87,23 +97,25 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
 
   // Go live: from here on the Shell draws every window.
   useLayoutEffect(() => {
-    apply(getPrefs())
-    const media = matchMedia("(max-width: 767px)")
-    const wide = matchMedia("(min-width: 1024px)")
-    const update = () => wm.setLayout(layoutFor(window.innerWidth))
+    const update = () => wm.setLayout(shellNow())
+    // Read before the preferences touch the page, while the styles need no new pass.
     update()
-    media.addEventListener("change", update)
-    wide.addEventListener("change", update)
+    apply(getPrefs())
+    // Resizing and turning the screen resize the page; a mouse arriving or leaving does not.
+    const pointer = matchMedia("(pointer: coarse)")
+    window.addEventListener("resize", update)
+    pointer.addEventListener("change", update)
     wm.setReady()
     if (getPrefs().restore === "on") restoreLayout()
     return () => {
-      media.removeEventListener("change", update)
-      wide.removeEventListener("change", update)
+      window.removeEventListener("resize", update)
+      pointer.removeEventListener("change", update)
     }
   }, [])
 
   useEffect(() => {
-    wm.syncUrl(normalise(pathname))
+    // The router can report an address the window store has since written over; acting on it would reopen a closed window.
+    if (normalise(pathname) === normalise(location.pathname)) wm.syncUrl(normalise(pathname))
   }, [pathname])
 
   useEffect(() => {
@@ -137,7 +149,7 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
       if (!open?.node) return
       e.preventDefault()
       e.stopPropagation()
-      wm.focus(href)
+      wm.go(href)
     }
     window.addEventListener("click", onClick, true)
     return () => window.removeEventListener("click", onClick, true)
@@ -222,30 +234,40 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
           // A right click on one of several selected icons acts on them all.
           return openMenu(e, chosen.length > 1 && chosen.includes(item) ? desktopItems(e, chosen) : linkItems(icon))
         }
-        if (target.closest(".win, .status, .dock, .menu, .flyout, .toast, dialog, a")) return
+        if (touch || target.closest(".win, .status, .dock, .menu, .flyout, .toast, dialog, a")) return
         openMenu(e, desktopItems(e, chosen))
       }}
     >
       {wallpaper}
+      {/* A phone or tablet has this bar at the top, so there it also comes first in the page. Two keys on purpose:
+          one element moving would make React move its neighbours instead, windows and all. */}
+      {touch && <StatusLine key="top" />}
       <main
         id="main"
         className="win-layer"
         tabIndex={-1}
+        style={left ? ({ "--split": ratio } as CSSProperties) : undefined}
       >
         {children}
-        {wins.map((w) =>
-          w.node && w.href !== held ? (
-            <Activity key={w.href} mode={w.min ? "hidden" : "visible"}>
-              <WindowFrame win={w} focused={w.href === top && !w.min} z={stack.indexOf(w.href) + 1}>
-                {w.node}
-              </WindowFrame>
-            </Activity>
-          ) : null,
-        )}
+        {/* The divider lives with the left app, so a change of sides never moves a window: a moved one loses
+            its scroll position, and the music player starts again. */}
+        {wins.map((w) => (
+          <Fragment key={w.href}>
+            {w.node && w.href !== held ? (
+              <Activity mode={w.min ? "hidden" : "visible"}>
+                <WindowFrame win={w} focused={w.href === top && !w.min} z={stack.indexOf(w.href) + 1}>
+                  {w.node}
+                </WindowFrame>
+              </Activity>
+            ) : null}
+            {w.href === left ? <Divider /> : null}
+          </Fragment>
+        ))}
       </main>
       {icons}
+      <HomeBar />
       {dock}
-      <StatusLine />
+      {!touch && <StatusLine key="bottom" />}
       {launcher && <launcher.Launcher />}
       {shortcuts && <Shortcuts />}
       {idle && <Toasts />}

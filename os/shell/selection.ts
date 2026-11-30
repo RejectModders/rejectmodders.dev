@@ -11,7 +11,7 @@ import { getState, wm } from "../wm/store"
 let pressedWith = ""
 if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) => (pressedWith = e.pointerType), true)
 
-const mouse = () => pressedWith === "mouse" && getState().layout !== "phone"
+const mouse = () => pressedWith === "mouse" && getState().layout === "desktop"
 
 /** A first mouse click on an item selects it, so nothing else should treat it as opening. */
 export const isSelectClick = (e: MouseEvent) =>

@@ -9,7 +9,8 @@
 // window stays open with its scroll and state. The one window left where the
 // server drew it (held) joins the others when its page unmounts (release).
 // Focus changes rewrite the URL with history.replaceState, which Next's
-// router accepts without fetching.
+// router accepts without fetching. A tablet can also show two windows side by
+// side: the split names the left and the right one.
 import { useSyncExternalStore, type ReactNode } from "react"
 import type { IconName } from "../icons"
 import { load, PREFIX, save, STORAGE } from "../storage"
@@ -52,6 +53,12 @@ interface State {
   stack: string[]
   /** The window its own page still draws, which the Shell must not draw again. */
   held: string | null
+  /** Tablet only: the windows on the left and right. */
+  split: [string, string] | null
+  /** The window waiting for a second app to be chosen to go beside it. */
+  picking: string | null
+  /** Share of the width the left window takes. */
+  ratio: number
   ready: boolean
   layout: Layout
   launcher: boolean
@@ -69,6 +76,9 @@ const initial: State = {
   wins: [],
   stack: [],
   held: null,
+  split: null,
+  picking: null,
+  ratio: 0.5,
   ready: false,
   layout: "desktop",
   launcher: false,
@@ -90,7 +100,6 @@ let written: string | null = null
 const openers = new Map<string, Element>()
 /** What had focus in a held window as its page left, taking the element with it. */
 let departed: Element | null = null
-const openedInApp = new Set<string>()
 
 function set(patch: Partial<State>) {
   state = { ...state, ...patch }
@@ -137,8 +146,61 @@ function writeUrl(href: string) {
   if (location.pathname !== href) history.replaceState(null, "", href)
 }
 
+/** Which side of a split a window is on, while the split is what is in front. */
+export function paneOf({ split, stack, wins }: State, href: string): "a" | "b" | undefined {
+  if (!split?.includes(href) || !split.includes(stack.at(-1)!)) return
+  if (!split.every((h) => wins.some((w) => w.href === h && w.node && !w.min))) return
+  return split[0] === href ? "a" : "b"
+}
+
+/**
+ * Keeps the two sides in step with the window coming to the front: a chosen
+ * second app goes on the right, any other app takes the place of the side that
+ * was in front, and Home ends the split.
+ */
+function place(href: string, before: string | undefined, fresh = false) {
+  if (state.layout === "desktop") return
+  const { split, picking } = state
+  let next = split
+  if (href === "/") next = null
+  else if (picking) next = picking === href ? null : [picking, href]
+  else if (split && !split.includes(href)) next = before && split.includes(before) ? (split.map((h) => (h === before ? href : h)) as [string, string]) : null
+  // The left window comes first in the page too, so Tab goes left to right.
+  let wins = state.wins
+  if (next) {
+    const [a, b] = next
+    const at = (h: string) => wins.findIndex((w) => w.href === h)
+    if (at(b) >= 0 && at(a) > at(b)) {
+      const moved = wins[at(href)]
+      const others = wins.filter((w) => w !== moved)
+      // Moving a window in the page loses its scrolling and reloads the player's
+      // frame. A new one can go anywhere and the one chosen as second may move to
+      // the end; otherwise the two trade sides.
+      if (fresh && href === a) {
+        others.splice(others.findIndex((w) => w.href === b), 0, moved)
+        wins = others
+      } else if (href === b && moved.app !== "music") wins = [...others, moved]
+      else next = [b, a]
+    }
+  }
+  set({ split: next, picking: null, wins })
+}
+
+/** On a phone or tablet, Home leads to the home screen: back to the icon that was used, or to the screen itself. */
+function focusHome(from?: string) {
+  requestAnimationFrame(() => {
+    const opener = from ? openers.get(from) : undefined
+    const screen = document.querySelector(".home-page[data-current]")
+    // Safari focuses what holds a tapped link rather than the link, so the app's icon is also found by its address.
+    const used = opener?.isConnected && opener.matches(".icons a, .dock a, .homebar button") ? opener : null
+    const target = used ?? (from && screen?.querySelector(`a[href="${CSS.escape(from)}"]`)) ?? screen
+    ;(target as HTMLElement | null)?.focus({ preventScroll: true })
+  })
+}
+
 /** Moves keyboard focus into a window, waiting a few frames for it to draw. */
-function focusWindow(href: string, tries = 20) {
+function focusWindow(href: string, from?: string, tries = 20) {
+  if (href === "/" && state.layout !== "desktop") return focusHome(from)
   requestAnimationFrame(() => {
     const frame = document.querySelector(`[data-win="${CSS.escape(href)}"]`)
     // An app may name its own focus target, such as the terminal prompt.
@@ -147,7 +209,7 @@ function focusWindow(href: string, tries = 20) {
       frame?.querySelector<HTMLElement>("h1:not(.sr-only)") ??
       frame?.querySelector<HTMLElement>(".win-body")
     if (!target) {
-      if (tries > 0) focusWindow(href, tries - 1)
+      if (tries > 0) focusWindow(href, from, tries - 1)
       return
     }
     // Headings and panels need a tabindex to take focus; fields keep their own.
@@ -173,22 +235,23 @@ function prunePhone(keep: string) {
   if (state.layout !== "phone") return
   const wins = state.wins.filter((w) => w.href === keep || w.app === "home" || w.app === "music")
   if (wins.length !== state.wins.length) {
-    set({ wins, stack: state.stack.filter((h) => wins.some((w) => w.href === h)) })
+    set({ wins, stack: state.stack.filter((h) => wins.some((w) => w.href === h)), split: null })
   }
 }
 
 function open(meta: WinMeta, node: ReactNode) {
   const win: Win = { ...meta, node, rect: state.ready ? cascade(meta.size) : null, mode: "normal", min: false, pid: ++pids, since: Date.now() }
+  const before = state.stack.at(-1)
   set({ wins: [...state.wins, win], stack: raise(meta.href) })
+  place(meta.href, before, true)
   document.title = meta.docTitle
   prunePhone(meta.href)
   if (state.ready) {
-    openedInApp.add(meta.href)
     const active = document.activeElement === document.body ? departed : document.activeElement
     if (active) openers.set(meta.href, active)
     departed = null
     announce(`Opened ${meta.name}`)
-    focusWindow(meta.href)
+    focusWindow(meta.href, before)
   }
 }
 
@@ -261,26 +324,33 @@ export const wm = {
       router?.push(href)
       return
     }
-    const changed = w.min || state.stack[state.stack.length - 1] !== href
+    const before = state.stack.at(-1)
+    const changed = w.min || before !== href
+    // Chosen on a home screen: Home brings focus back to this spot.
+    if (state.layout !== "desktop" && before === "/" && href !== "/" && document.activeElement) openers.set(href, document.activeElement)
     set({ wins: w.min ? replaceWin(href, { min: false }) : state.wins, stack: raise(href) })
+    place(href, before)
     if (!opts.fromUrl) writeUrl(href)
     document.title = w.docTitle
     prunePhone(href)
-    if (changed && opts.moveFocus !== false) focusWindow(href)
+    if (changed && opts.moveFocus !== false) focusWindow(href, before)
   },
 
   close(href: string) {
     const w = find(href)
     if (!w) return
-    set({ wins: state.wins.filter((x) => x.href !== href), stack: state.stack.filter((h) => h !== href) })
-    openedInApp.delete(href)
+    // Closing one side of a split leaves the other one filling the screen.
+    const split = state.split?.includes(href) ? state.split : null
+    const partner = state.layout !== "desktop" ? split?.find((h) => h !== href) : undefined
+    const stack = partner ? raise(partner) : state.stack
+    set({ wins: state.wins.filter((x) => x.href !== href), stack: stack.filter((h) => h !== href), split: split ? null : state.split })
     announce(`Closed ${w.name}`)
-    const opener = openers.get(href)
+    const opener = partner ? undefined : openers.get(href)
     openers.delete(href)
     const next = topVisible()
     if (next) {
       wm.focus(next.href, { moveFocus: false })
-    } else if (state.layout === "phone" && !state.wins.some((x) => x.app === "home")) {
+    } else if (state.layout !== "desktop" && !state.wins.some((x) => x.app === "home")) {
       router?.replace("/")
     } else {
       writeUrl("/")
@@ -299,8 +369,13 @@ export const wm = {
 
   /** Open a URL: focus its window when open, otherwise navigate to it. */
   go(href: string) {
-    if (find(href)?.node) wm.focus(href)
-    else router?.push(href)
+    if (!find(href)?.node) return router?.push(href)
+    // On a phone or tablet every app brought up is a step Back can undo.
+    if (state.layout !== "desktop" && location.pathname !== href) {
+      written = href
+      history.pushState(null, "", href)
+    }
+    wm.focus(href)
   },
 
   /** Open several pages, the last one ending up in front. */
@@ -309,10 +384,29 @@ export const wm = {
     drain()
   },
 
-  /** Phone app bar Back: step back in history when this app was opened here. */
-  back(href: string) {
-    if (openedInApp.has(href) && history.length > 1) history.back()
-    else wm.close(href)
+  /** The Home button and home bar of a phone or tablet. */
+  home() {
+    wm.go("/")
+  },
+
+  /** Tablet: ask for a second app to put beside this one. */
+  pickSecond(href: string) {
+    set({ picking: href, launcher: true })
+  },
+
+  cancelPick() {
+    if (state.picking) set({ picking: null })
+  },
+
+  /** One side of a split takes the whole screen. */
+  full(href: string) {
+    set({ split: null })
+    wm.focus(href, { moveFocus: false })
+    focusWindow(href)
+  },
+
+  setRatio(ratio: number) {
+    set({ ratio })
   },
 
   minimise(href: string) {
@@ -371,9 +465,8 @@ export const wm = {
 
   /** Restart: close every window and go home. */
   reset() {
-    set({ wins: [], stack: [] })
+    set({ wins: [], stack: [], split: null, picking: null })
     openers.clear()
-    openedInApp.clear()
     written = null
     queue = []
     router?.replace("/")
