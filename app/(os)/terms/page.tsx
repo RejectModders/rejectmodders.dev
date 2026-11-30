@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Header } from "@/components/content"
+import { EmailLink } from "@/components/email"
 import { profile } from "@/content/profile"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
@@ -43,7 +44,7 @@ export default function Terms() {
         <section aria-labelledby="t-contact">
           <h2 id="t-contact">Contact</h2>
           <p>
-            Questions about these terms: <a href={`mailto:${profile.email}`}>{profile.email}</a>.
+            Questions about these terms: <EmailLink address={profile.email} />.
           </p>
         </section>
       </article>

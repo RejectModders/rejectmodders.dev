@@ -2,6 +2,7 @@
 // the Resume app and the Browser. Printing gives a plain black on white page,
 // which is also how a PDF copy is saved.
 import type { ReactNode } from "react"
+import { EmailLink } from "@/components/email"
 import { profile } from "@/content/profile"
 import { resume } from "@/content/resume"
 import type { ResumeEntry } from "@/content/schema"
@@ -60,7 +61,7 @@ export function ResumeDocument({ heading: Title = "h1" }: { heading?: "h1" | "h2
           <p className="paper-headline">{resume.headline}</p>
           <ul className="paper-contact">
             <li>{profile.location.display}</li>
-            <li><a href={`mailto:${profile.email}`}>{profile.email}</a></li>
+            <li><EmailLink address={profile.email} /></li>
             <li><a href={profile.links.site}>{bare(profile.links.site)}</a></li>
             <li><Ext href={profile.links.github}>{bare(profile.links.github)}</Ext></li>
           </ul>

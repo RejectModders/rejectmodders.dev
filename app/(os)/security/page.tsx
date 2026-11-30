@@ -1,5 +1,7 @@
 import Link from "next/link"
 import { Ext, Header } from "@/components/content"
+import { EmailLink } from "@/components/email"
+import { profile } from "@/content/profile"
 import { csp, securityHeaders } from "@/lib/headers"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
@@ -56,7 +58,7 @@ export default function Security() {
         <section aria-labelledby="h-report">
           <h2 id="h-report">Reporting a problem</h2>
           <p>
-            Found a vulnerability on this site or anything I run? Email <a href="mailto:liam@rejectmodders.dev">liam@rejectmodders.dev</a>.
+            Found a vulnerability on this site or anything I run? Email <EmailLink address={profile.email} />.
             Contact details and the policy are in <a href="/.well-known/security.txt">security.txt</a>. Please give me a chance to fix it
             before you publish.
           </p>
