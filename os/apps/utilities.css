@@ -38,7 +38,7 @@
 .pictures > .pane-main { flex: 1; }
 .pictures > .pane-main:focus { outline: none; }
 
-@media (max-width: 640px) {
+@container win (max-width: 640px) {
   .panes { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .pane-list { max-height: 180px; border-right: 0; border-bottom: 1px solid var(--line); }
 }
@@ -105,7 +105,7 @@
 .row-pick { padding: 2px 0; background: none; border: 0; font: 600 14px var(--font-ui); text-align: left; }
 .meter { display: block; height: 3px; margin-top: 3px; background: var(--accent); max-width: 120px; }
 .tasks > p { margin-top: 12px; font-size: 13px; }
-@media (max-width: 520px) {
+@container win (max-width: 520px) {
   .tasks .table th, .tasks .table td { padding-inline: 4px; letter-spacing: 0; }
   .tasks .table th[scope="row"] { white-space: normal; }
 }

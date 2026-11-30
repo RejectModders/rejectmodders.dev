@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Icon } from "../icons"
 import { Menu, type MenuItem } from "../menu"
-import { getState, useOs, wm, type Rect, type Win } from "./store"
+import { getState, paneOf, useOs, wm, type Rect, type Win } from "./store"
 
 const MIN_W = 320
 const MIN_H = 200
@@ -33,6 +33,7 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
   const [kbd, setKbd] = useState<"move" | "resize" | null>(null)
   const kbdStart = useRef<Rect | null>(null)
   const desktop = layout === "desktop"
+  const pane = useOs((s) => (s.layout === "tablet" ? paneOf(s, win.href) : undefined))
 
   // Until it has been placed, a window takes the app's preferred size.
   const preferred = win.size && {
@@ -205,6 +206,7 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
       data-app={win.app}
       data-mode={win.mode}
       data-focused={focused || undefined}
+      data-pane={pane}
       data-kbd={kbd ?? undefined}
       data-placed={(win.rect && win.mode === "normal") || undefined}
       style={style}
@@ -223,9 +225,9 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
           openMenu(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined)
         }}
       >
-        <button type="button" className="win-btn win-phone" onClick={() => wm.back(win.href)}>
+        <button type="button" className="win-btn win-touch win-home" onClick={() => wm.home()}>
           <Icon name="chevron-left" size={20} />
-          <span>Back</span>
+          <span>Home</span>
         </button>
         <button
           ref={menuButton}
@@ -240,7 +242,7 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
         </button>
         <span className="win-title">
           <span className="win-desk">{win.path}</span>
-          <span className="win-phone">{win.name}</span>
+          <span className="win-touch">{win.name}</span>
         </span>
         <span className="win-ctl win-desk">
           <button type="button" className="win-btn" aria-label={`Minimise ${win.name}`} onClick={() => wm.minimise(win.href)}>
@@ -253,9 +255,29 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
             <Icon name="close" size={16} />
           </button>
         </span>
-        <button type="button" className="win-btn win-phone" aria-label={`Share ${win.name}`} onClick={share}>
-          <Icon name="share" size={20} />
-        </button>
+        <span className="win-act win-touch">
+          {pane ? (
+            <>
+              <button type="button" className="win-btn" aria-label={`Show ${win.name} full screen`} onClick={() => wm.full(win.href)}>
+                <Icon name="maximise" size={20} />
+              </button>
+              <button type="button" className="win-btn" aria-label={`Close ${win.name}`} onClick={() => wm.close(win.href)}>
+                <Icon name="close" size={20} />
+              </button>
+            </>
+          ) : (
+            <>
+              {layout === "tablet" && win.app !== "home" && (
+                <button type="button" className="win-btn" aria-label={`Open another app beside ${win.name}`} aria-haspopup="dialog" onClick={() => wm.pickSecond(win.href)}>
+                  <Icon name="columns" size={20} />
+                </button>
+              )}
+              <button type="button" className="win-btn" aria-label={`Share ${win.name}`} onClick={share}>
+                <Icon name="share" size={20} />
+              </button>
+            </>
+          )}
+        </span>
       </header>
       <div className="win-body">{children}</div>
       {desktop && win.mode === "normal" && (

@@ -13,6 +13,7 @@ import { skillGroups } from "@/content/skills"
 import { timeline } from "@/content/timeline"
 import { ventures } from "@/content/ventures"
 import type { IconName } from "@/os/icons"
+import type { HomePage } from "@/os/shell/home-pages"
 
 export const friends: Friend[] = friendsJson
 
@@ -44,9 +45,12 @@ export interface RouteEntry {
 }
 
 export interface AppDef extends RouteEntry {
-  /** Shown as a desktop icon (desktop) and in the home grid (phone). */
+  /** Shown as a desktop icon. */
   desktop: boolean
-  dock?: boolean
+  /** The home screen it is on, on a phone or tablet. The desktop ignores it. */
+  homePage: HomePage
+  /** Place in the phone and tablet dock. A phone shows the first four. */
+  dock?: number
 }
 
 const latest = (dates: IsoDate[]): IsoDate => dates.reduce((a, b) => (a > b ? a : b))
@@ -56,153 +60,153 @@ const LEGAL_UPDATED: IsoDate = "2026-11-29"
 
 export const apps: AppDef[] = [
   {
-    href: "/", app: "home", name: "Home", path: "~", icon: "home", desktop: false, index: true, size: [780, 720],
+    href: "/", app: "home", name: "Home", path: "~", icon: "home", desktop: false, homePage: "home", index: true, size: [780, 720],
     title: "Liam Henry (RejectModders), web developer and hosting founder",
     description: "Liam Henry, also known as RejectModders: hosting company founder and web developer from Missouri, behind WSLATL LLC and VulnRadar. Open the apps to see projects, resume and more.",
     updated: profile.updated,
   },
   {
-    href: "/about", app: "about", name: "About", path: "~/about", icon: "user", desktop: true, dock: true, index: true,
+    href: "/about", app: "about", name: "About", path: "~/about", icon: "user", desktop: true, homePage: "home", dock: 1, index: true,
     title: "About", description: "Who Liam Henry (RejectModders) is: a web developer and hosting company founder from Missouri, what he works on now and where to find him.",
     updated: profile.updated, keywords: ["bio", "liam", "me", "whoami", "wakatime", "hours", "contributions", "gaming", "music", "linux", "cop videos", "hobbies"],
   },
   {
-    href: "/projects", app: "projects", name: "Projects", path: "~/projects", icon: "code", desktop: true, dock: true, index: true,
+    href: "/projects", app: "projects", name: "Projects", path: "~/projects", icon: "code", desktop: true, homePage: "home", dock: 2, index: true,
     title: "Projects", description: "VulnRadar and its tools, WSLATL hosting, Discord tooling, games and this site: every project with its status, languages and links.",
     updated: latest(projects.map((p) => p.updated)), keywords: ["work", "portfolio", "repos"],
   },
   {
-    href: "/browser", app: "browser", name: "Browser", path: "~/browser", icon: "globe", desktop: true, index: false, size: [1040, 720],
+    href: "/browser", app: "browser", name: "Browser", path: "~/browser", icon: "globe", desktop: true, homePage: "home", dock: 6, index: false, size: [1040, 720],
     title: "Browser", description: "The RejectOS web browser: the resume and projects as built in pages, and Wikipedia search inside the window.",
     updated: SITE_UPDATED, keywords: ["web", "internet", "search", "wikipedia"],
   },
   {
-    href: "/ventures", app: "ventures", name: "Ventures", path: "~/ventures", icon: "building", desktop: true, index: true,
+    href: "/ventures", app: "ventures", name: "Ventures", path: "~/ventures", icon: "building", desktop: true, homePage: "home", index: true,
     title: "Ventures", description: "The organisations behind Liam Henry's work: WSLATL LLC, VulnRadar and the former Disutils Team.",
     updated: latest(ventures.map((v) => v.updated)), keywords: ["companies", "founder", "business"],
   },
   {
-    href: "/resume", app: "resume", name: "Resume", path: "~/resume", icon: "file", desktop: true, index: true,
+    href: "/resume", app: "resume", name: "Resume", path: "~/resume", icon: "file", desktop: true, homePage: "home", dock: 5, index: true,
     title: "Resume", description: "Resume of Liam Henry (RejectModders): experience, skills, projects and education, ready to print.",
     updated: resume.updated, keywords: ["cv", "experience"],
   },
   {
-    href: "/contact", app: "contact", name: "Contact", path: "~/contact", icon: "mail", desktop: true, dock: true, index: true,
+    href: "/contact", app: "contact", name: "Contact", path: "~/contact", icon: "mail", desktop: true, homePage: "home", dock: 3, index: true,
     title: "Contact", description: "Reach Liam Henry (RejectModders) by email at liam@rejectmodders.dev, on GitHub or on Discord.",
     updated: profile.updated, keywords: ["email", "discord", "message"],
   },
   {
-    href: "/hire", app: "hire", name: "Hire", path: "~/hire", icon: "briefcase", desktop: true, index: true,
+    href: "/hire", app: "hire", name: "Hire", path: "~/hire", icon: "briefcase", desktop: true, homePage: "home", index: true,
     title: "Hire", description: "Liam Henry is open to IT, web development, support and operations roles. What he does and how to reach him.",
     updated: hire.updated, keywords: ["job", "work", "available"],
   },
   {
-    href: "/timeline", app: "timeline", name: "Timeline", path: "~/timeline", icon: "clock", desktop: false, index: true,
+    href: "/timeline", app: "timeline", name: "Timeline", path: "~/timeline", icon: "clock", desktop: false, homePage: "home", index: true,
     title: "Timeline", description: "From joining GitHub in August 2023 to WSLATL LLC and VulnRadar: how RejectModders got here.",
     updated: SITE_UPDATED, keywords: ["history", "journey"],
   },
   {
-    href: "/skills", app: "skills", name: "Skills", path: "~/skills", icon: "target", desktop: false, index: true,
+    href: "/skills", app: "skills", name: "Skills", path: "~/skills", icon: "target", desktop: false, homePage: "home", index: true,
     title: "Skills", description: "Servers, web development, databases, security and support skills Liam Henry uses, with the projects that show them.",
     updated: SITE_UPDATED, keywords: ["stack", "languages", "tech"],
   },
   {
-    href: "/open-source", app: "open-source", name: "Open source", path: "~/open-source", icon: "git", desktop: false, index: true,
+    href: "/open-source", app: "open-source", name: "Open source", path: "~/open-source", icon: "git", desktop: false, homePage: "home", index: true,
     title: "Open source", description: "Pull requests Liam Henry has had merged into projects outside his own: is-a-dev, Lavalink lists, Pelican docs and JetBrains swot.",
     updated: latest(contributions.flatMap((c) => c.pulls.map((p) => p.merged))), keywords: ["contributions", "pull requests"],
   },
   {
-    href: "/activity", app: "activity", name: "Activity", path: "~/activity", icon: "chart", desktop: false, index: true,
+    href: "/activity", app: "activity", name: "Activity", path: "~/activity", icon: "chart", desktop: false, homePage: "apps", index: true,
     title: "Activity", description: "Recent public GitHub activity from RejectModders, refreshed every hour.",
     updated: SITE_UPDATED, keywords: ["github", "commits", "recent"],
   },
   {
-    href: "/friends", app: "friends", name: "Friends", path: "~/friends", icon: "users", desktop: true, index: true,
+    href: "/friends", app: "friends", name: "Friends", path: "~/friends", icon: "users", desktop: true, homePage: "home", index: true,
     title: "Friends", description: "The people who matter to RejectModders. A community maintained list: friends add themselves by pull request.",
     updated: SITE_UPDATED, keywords: ["people"],
   },
   {
-    href: "/games", app: "games", name: "Games", path: "~/games", icon: "gamepad", desktop: true, index: true,
+    href: "/games", app: "games", name: "Games", path: "~/games", icon: "gamepad", desktop: true, homePage: "apps", index: true,
     title: "Games", description: `${games.length} small games built into RejectOS, from Minesweeper, Snake and Pong to Sudoku, Math Sprint and Make 24.`,
     updated: latest(games.map((g) => g.updated)), keywords: ["play", "fun"],
   },
   {
-    href: "/music", app: "music", name: "Music", path: "~/music", icon: "music", desktop: true, index: false, size: [480, 640],
+    href: "/music", app: "music", name: "Music", path: "~/music", icon: "music", desktop: true, homePage: "apps", dock: 7, index: false, size: [480, 640],
     title: "Music", description: "Liam Henry's playlist Legends Never Die in a Spotify player that loads only when you open it.",
     updated: SITE_UPDATED, keywords: ["spotify", "playlist", "songs", "player"],
   },
   {
-    href: "/files", app: "files", name: "Files", path: "/", icon: "folder", desktop: true, index: false,
+    href: "/files", app: "files", name: "Files", path: "/", icon: "folder", desktop: true, homePage: "apps", index: false,
     title: "Files", description: "Browse RejectOS as a file system. Every file opens the page it stands for.",
     updated: SITE_UPDATED, keywords: ["explorer", "browse", "ls"],
   },
   {
-    href: "/terminal", app: "terminal", name: "Terminal", path: "~/terminal", icon: "terminal", desktop: true, dock: true, index: false, size: [780, 500],
+    href: "/terminal", app: "terminal", name: "Terminal", path: "~/terminal", icon: "terminal", desktop: true, homePage: "apps", dock: 4, index: false, size: [780, 500],
     title: "Terminal", description: "A shell over the RejectOS file system, with pipes, history, Tab completion, an editor, a window monitor and a few secrets.",
     updated: SITE_UPDATED, keywords: ["shell", "console", "cli", "command"],
   },
   {
-    href: "/notes", app: "notes", name: "Notes", path: "~/notes", icon: "note", desktop: true, index: false, size: [760, 560],
+    href: "/notes", app: "notes", name: "Notes", path: "~/notes", icon: "note", desktop: true, homePage: "apps", index: false, size: [760, 560],
     title: "Notes", description: "A note taking app. Notes are kept only in your browser and the terminal sees them as files in ~/notes.",
     updated: SITE_UPDATED, keywords: ["text", "editor", "write", "memo"],
   },
   {
-    href: "/calculator", app: "calculator", name: "Calculator", path: "~/calculator", icon: "calculator", desktop: false, index: false, size: [380, 660],
+    href: "/calculator", app: "calculator", name: "Calculator", path: "~/calculator", icon: "calculator", desktop: false, homePage: "apps", index: false, size: [380, 660],
     title: "Calculator", description: "A calculator with brackets, percentages, keyboard input and a history of your answers.",
     updated: SITE_UPDATED, keywords: ["sum", "maths", "math"],
   },
   {
-    href: "/paint", app: "paint", name: "Paint", path: "~/paint", icon: "brush", desktop: true, index: false, size: [920, 700],
+    href: "/paint", app: "paint", name: "Paint", path: "~/paint", icon: "brush", desktop: true, homePage: "apps", index: false, size: [920, 700],
     title: "Paint", description: "A small drawing app with a pencil, shapes, a fill bucket and undo. It works with a mouse, a finger or the keyboard.",
     updated: SITE_UPDATED, keywords: ["draw", "art", "sketch", "canvas"],
   },
   {
-    href: "/pictures", app: "pictures", name: "Pictures", path: "~/pictures", icon: "image", desktop: false, index: false, size: [780, 600],
+    href: "/pictures", app: "pictures", name: "Pictures", path: "~/pictures", icon: "image", desktop: false, homePage: "apps", index: false, size: [780, 600],
     title: "Pictures", description: "The drawings you saved, in an image viewer that can set one as your wallpaper.",
     updated: SITE_UPDATED, keywords: ["images", "viewer", "wallpaper", "drawings"],
   },
   {
-    href: "/photos", app: "photos", name: "Photos", path: "~/photos", icon: "camera", desktop: true, index: true, size: [960, 680],
+    href: "/photos", app: "photos", name: "Photos", path: "~/photos", icon: "camera", desktop: true, homePage: "apps", index: true, size: [960, 680],
     title: "Photos", description: "Photo albums from Liam Henry's life, in a viewer with a slideshow that can set any photo as your wallpaper.",
     updated: SITE_UPDATED, keywords: ["gallery", "albums", "pictures", "slideshow", "camera"],
   },
   {
-    href: "/clock", app: "clock", name: "Clock", path: "~/clock", icon: "clock", desktop: false, index: false, size: [520, 700],
+    href: "/clock", app: "clock", name: "Clock", path: "~/clock", icon: "clock", desktop: false, homePage: "apps", index: false, size: [520, 700],
     title: "Clock and Calendar", description: "A clock with a few time zones, a month calendar, a stopwatch and a countdown timer.",
     updated: SITE_UPDATED, keywords: ["time", "calendar", "date", "timer", "stopwatch", "alarm"],
   },
   {
-    href: "/tasks", app: "tasks", name: "Task Manager", path: "~/tasks", icon: "pulse", desktop: false, index: false, size: [660, 540],
+    href: "/tasks", app: "tasks", name: "Task Manager", path: "~/tasks", icon: "pulse", desktop: false, homePage: "system", index: false, size: [660, 540],
     title: "Task Manager", description: "The windows that are open right now, as processes you can switch to, minimise or end.",
     updated: SITE_UPDATED, keywords: ["processes", "monitor", "top", "system", "kill"],
   },
   {
-    href: "/trash", app: "trash", name: "Trash", path: "~/trash", icon: "trash", desktop: true, index: false, size: [700, 500],
+    href: "/trash", app: "trash", name: "Trash", path: "~/trash", icon: "trash", desktop: true, homePage: "system", index: false, size: [700, 500],
     title: "Trash", description: "Deleted notes and pictures, waiting to be restored or emptied for good.",
     updated: SITE_UPDATED, keywords: ["bin", "deleted", "restore", "recycle"],
   },
   {
-    href: "/security", app: "security", name: "Posture", path: "~/security", icon: "shield", desktop: false, index: true,
+    href: "/security", app: "security", name: "Posture", path: "~/security", icon: "shield", desktop: false, homePage: "system", index: true,
     title: "Security posture", description: "How this site protects its visitors: every security header and the content security policy, explained line by line.",
     updated: SITE_UPDATED, keywords: ["headers", "csp", "security.txt", "disclosure"],
   },
   {
-    href: "/system", app: "system", name: "About this computer", path: "/etc/os-release", icon: "computer", desktop: false, index: true,
+    href: "/system", app: "system", name: "About this computer", path: "/etc/os-release", icon: "computer", desktop: false, homePage: "system", index: true,
     title: "About this computer", description: "About RejectOS: its version, what this computer really is, the release notes and credits for the icons and fonts.",
     updated: LEGAL_UPDATED, keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
   },
   {
-    href: "/privacy", app: "privacy", name: "Privacy", path: "~/privacy", icon: "lock", desktop: false, index: true,
+    href: "/privacy", app: "privacy", name: "Privacy", path: "~/privacy", icon: "lock", desktop: false, homePage: "system", index: true,
     title: "Privacy", description: "What this site keeps in your browser, which other services it contacts, what the server logs and how to ask about it.",
     updated: LEGAL_UPDATED, keywords: ["data", "cookies", "storage", "logs", "policy", "legal"],
   },
   {
-    href: "/terms", app: "terms", name: "Terms", path: "~/terms", icon: "document", desktop: false, index: true,
+    href: "/terms", app: "terms", name: "Terms", path: "~/terms", icon: "document", desktop: false, homePage: "system", index: true,
     title: "Terms", description: "The terms for using this site: no warranty, files kept only in your browser, fair use and other services.",
     updated: LEGAL_UPDATED, keywords: ["conditions", "rules", "legal"],
   },
   {
-    href: "/settings", app: "settings", name: "Settings", path: "~/settings", icon: "sliders", desktop: true, index: false,
+    href: "/settings", app: "settings", name: "Settings", path: "~/settings", icon: "sliders", desktop: true, homePage: "system", index: false,
     title: "Settings", description: "Theme, motion, wallpaper and boot options for RejectOS, plus a reset for saved windows.",
     updated: SITE_UPDATED, keywords: ["preferences", "theme", "dark", "light"],
   },
@@ -210,7 +214,7 @@ export const apps: AppDef[] = [
 
 /** Writing gets its icon only while a post is published, so it stays out of `apps` and the static lists built from it. */
 export const writingApp: AppDef = {
-  href: "/writing", app: "writing", name: "Writing", path: "~/writing", icon: "note", desktop: true, index: true, size: [820, 720],
+  href: "/writing", app: "writing", name: "Writing", path: "~/writing", icon: "note", desktop: true, homePage: "home", index: true, size: [820, 720],
   title: "Writing", description: "Short posts by Liam Henry, written on RejectOS.",
   updated: SITE_UPDATED,
 }

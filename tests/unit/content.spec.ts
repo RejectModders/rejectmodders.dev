@@ -11,6 +11,7 @@ import { skillGroups } from "../../content/skills"
 import { timeline } from "../../content/timeline"
 import { ventures } from "../../content/ventures"
 import { apps, desktopLinks, findRoute, friendProblems, routes, walkVfs } from "../../lib/registry"
+import { HOME_PAGES } from "../../os/shell/home-pages"
 
 const published = JSON.stringify({ profile, projects, apps, resume, skillGroups, timeline, ventures, hire, contributions, friendsJson })
 
@@ -74,6 +75,11 @@ test("friend avatars are small images of the type their name says", () => {
     expect(bytes.length, name).toBeLessThanOrEqual(200 * 1024)
     expect(magic[name.split(".").pop()!](bytes), `${name} is not the type its name says`).toBe(true)
   }
+})
+
+test("desktop apps are listed in home screen order, so grouping them by screen keeps the desktop order", () => {
+  const screens = apps.filter((a) => a.desktop).map((a) => Object.keys(HOME_PAGES).indexOf(a.homePage))
+  expect(screens).toEqual([...screens].sort((a, b) => a - b))
 })
 
 test("copy follows the writing rules", () => {

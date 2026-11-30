@@ -3,26 +3,37 @@ import type { Prefs } from "./options"
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
 
-/**
- * Formats a date in the visitor's language. Making a formatter is slow and
- * clocks ask every second, so each kind is made once.
- */
-export function formatDate(at: Date, options: Intl.DateTimeFormatOptions) {
+/** Making a formatter is slow and clocks ask every second, so each kind is made once. */
+function formatter(options: Intl.DateTimeFormatOptions) {
   const key = JSON.stringify(options)
-  let formatter = formatters.get(key)
-  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat([], options)))
-  return formatter.format(at)
+  let found = formatters.get(key)
+  if (!found) formatters.set(key, (found = new Intl.DateTimeFormat([], options)))
+  return found
 }
+
+/** Formats a date in the visitor's language. */
+export const formatDate = (at: Date, options: Intl.DateTimeFormatOptions) => formatter(options).format(at)
+
+const cycle = (clock: Prefs["clock"]) => (clock === "24" ? "h23" : clock === "12" ? "h12" : undefined)
 
 export function formatTime(at: Date, clock: Prefs["clock"], seconds = false, timeZone?: string) {
   return formatDate(at, {
     hour: "2-digit",
     minute: "2-digit",
     second: seconds ? "2-digit" : undefined,
-    hourCycle: clock === "24" ? "h23" : clock === "12" ? "h12" : undefined,
+    hourCycle: cycle(clock),
     timeZone,
   })
 }
+
+/** The time as a phone's status bar writes it: 7:58, with no leading zero and no AM or PM. */
+export const statusTime = (at: Date, clock: Prefs["clock"], seconds = false) =>
+  formatter({ hour: "numeric", minute: "2-digit", second: seconds ? "2-digit" : undefined, hourCycle: cycle(clock) })
+    .formatToParts(at)
+    .filter((part) => part.type !== "dayPeriod")
+    .map((part) => part.value)
+    .join("")
+    .trim()
 
 export const longDate = (at: Date) => formatDate(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 

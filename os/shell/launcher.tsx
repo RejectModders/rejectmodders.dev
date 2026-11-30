@@ -29,6 +29,7 @@ const POWER_ICONS: IconName[] = ["lock", "moon", "reload", "power"]
 export function Launcher() {
   const open = useOs((s) => s.launcher)
   const wins = useOs((s) => s.wins)
+  const picking = useOs((s) => s.picking)
   const dialog = useRef<HTMLDialogElement>(null)
   const returnTo = useRef<Element | null>(null)
   const [query, setQuery] = useState("")
@@ -109,6 +110,8 @@ export function Launcher() {
       className="launcher"
       aria-label="Search apps and pages"
       onClose={() => {
+        // Dismissed without a choice: no second app is wanted after all.
+        if (returnTo.current) wm.cancelPick()
         wm.setLauncher(false)
         setQuery("")
         setActive(0)
@@ -128,7 +131,7 @@ export function Launcher() {
             aria-controls={listId}
             aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
             aria-autocomplete="list"
-            placeholder="Search apps, projects, games"
+            placeholder={picking ? "Choose a second app" : "Search apps, projects, games"}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -167,6 +170,7 @@ export function Launcher() {
               className="st-btn"
               onClick={() => {
                 leave()
+                wm.cancelPick()
                 item.onSelect()
               }}
             >

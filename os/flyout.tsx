@@ -1,6 +1,6 @@
 "use client"
 
-// A small panel above a taskbar button, on the native Popover API: top layer,
+// A small panel above a taskbar button (below it, from a bar at the top), on the native Popover API: top layer,
 // light dismiss and Escape come from the browser.
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 
@@ -23,7 +23,8 @@ function Flyout({ label, anchor, onClose, children }: Props) {
       const button = anchor.getBoundingClientRect()
       const { width, height } = el.getBoundingClientRect()
       el.style.left = `${Math.max(8, Math.min(button.left + button.width / 2 - width / 2, window.innerWidth - width - 8))}px`
-      el.style.top = `${Math.max(8, button.top - height - 8)}px`
+      const above = button.top - height - 8
+      el.style.top = `${above >= 8 || button.top > window.innerHeight / 2 ? Math.max(8, above) : button.bottom + 8}px`
     }
     place()
     // Content that arrives later, such as the calendar, changes the height.
