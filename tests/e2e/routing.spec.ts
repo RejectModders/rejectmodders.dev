@@ -13,10 +13,16 @@ test.describe("without JavaScript", () => {
 })
 
 test("a request that claims to be a server action gets a plain 404", async ({ request }) => {
-  for (const path of ["/", "/about", "/admin"]) {
-    const res = await request.post(path, { headers: { "next-action": "0123456789abcdef0123456789abcdef01234567" }, data: "[]" })
-    expect(res.status(), path).toBe(404)
-    expect(await res.text(), path).toBe("")
+  for (const path of ["/", "/about", "/projects/vulnradar"]) {
+    for (const headers of [{ "next-action": "0123456789abcdef0123456789abcdef01234567" }, { "next-action": "" }]) {
+      const res = await request.post(path, { headers, data: "[]" })
+      expect(res.status(), path).toBe(404)
+      expect(await res.text(), path).toBe("")
+    }
+    const upload = await request.post(path, { multipart: { file: { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") } } })
+    expect(upload.status(), path).toBe(404)
+    // Reading a page is untouched.
+    expect((await request.get(path)).status(), path).toBe(200)
   }
 })
 
