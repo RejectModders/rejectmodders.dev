@@ -4,7 +4,7 @@
 // anything a request sent. The index is replaced atomically and every change
 // runs one at a time.
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { galleryAllowed } from "./config"
 
@@ -95,9 +95,20 @@ function validIndex(raw: unknown): GalleryIndex {
 
 const indexFile = (dir: string) => join(dir, "index.json")
 
+// shortcut: the parsed index is kept until the file's size, time or number changes, so a page or a missing photo
+// costs one stat instead of reading and checking every album; callers must not change what they get (change() copies).
+const parsed = new Map<string, { stamp: string; index: GalleryIndex }>()
+
 export async function readIndex(dir: string): Promise<GalleryIndex> {
   try {
-    return validIndex(JSON.parse(await readFile(indexFile(dir), "utf8")))
+    const file = indexFile(dir)
+    const { mtimeMs, size, ino } = await stat(file)
+    const stamp = `${mtimeMs}:${size}:${ino}`
+    const hit = parsed.get(dir)
+    if (hit?.stamp === stamp) return hit.index
+    const index = validIndex(JSON.parse(await readFile(file, "utf8")))
+    parsed.set(dir, { stamp, index })
+    return index
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { albums: [] }
     throw err
@@ -149,7 +160,7 @@ export function queued<T>(task: () => Promise<T>): Promise<T> {
 export const change = <T>(dir: string, edit: (index: GalleryIndex) => T | Promise<T>): Promise<{ index: GalleryIndex; result: T }> =>
   queued(async () => {
     await prepare(dir)
-    const index = await readIndex(dir)
+    const index = structuredClone(await readIndex(dir))
     const result = await edit(index)
     await writeJson(dir, "index.json", index)
     return { index, result }

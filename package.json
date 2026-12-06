@@ -1,6 +1,6 @@
 {
   "name": "rejectmodders.dev",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "engines": {
     "node": ">=22.12"
@@ -15,7 +15,7 @@
     "admin:hash": "node scripts/admin-hash.mjs"
   },
   "dependencies": {
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "^0.35.5"
@@ -26,8 +26,8 @@
     "@types/node": "^22",
     "@types/react": "19.3.1",
     "@types/react-dom": "19.3.0",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.6",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.5.0",
     "typescript": "5.7.3"
   }
 }

@@ -164,8 +164,8 @@ from it.
   HEIC photos need converting to JPEG first.
 - The caption is the photo's alt text: describe what is in it.
 - Renaming an album keeps its address, so shared links keep working.
-- Photo files have random names and are cached for a year by browsers and a
-  day by Cloudflare. To make a deleted photo disappear from Cloudflare at
+- Photo files have random names and are cached for a year by browsers and an
+  hour by Cloudflare. To make a deleted photo disappear from Cloudflare at
   once, purge its `/media/...` address in the Cloudflare dashboard.
 - Security events (sign in, failures, limits, refused requests) are logged as
   one JSON line each, without passwords, hashes, cookies or secrets. So are
