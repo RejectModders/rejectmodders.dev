@@ -12,6 +12,14 @@ test.describe("without JavaScript", () => {
   })
 })
 
+test("a request that claims to be a server action gets a plain 404", async ({ request }) => {
+  for (const path of ["/", "/about", "/admin"]) {
+    const res = await request.post(path, { headers: { "next-action": "0123456789abcdef0123456789abcdef01234567" }, data: "[]" })
+    expect(res.status(), path).toBe(404)
+    expect(await res.text(), path).toBe("")
+  }
+})
+
 test.describe("a URL is a window", () => {
   test("server HTML holds the content with one h1, a title and a canonical", async ({ request }) => {
     for (const [path, h1] of [["/", "Liam Henry"], ["/projects", "Projects"], ["/projects/vulnradar", "VulnRadar"], ["/about", "About"]]) {

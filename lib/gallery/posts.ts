@@ -2,11 +2,10 @@
 // plain text: blank lines between paragraphs, "# " and "## " for headings,
 // and https links (bare, or as [label](https://...)). Nothing is ever
 // rendered as HTML. Drafts never leave the admin page.
-import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { connection } from "next/server"
 import { galleryDir } from "./config"
-import { cleanText, GalleryError, isId, newId, NAME_MAX, prepare, queued, slugFor, writeJson } from "./store"
+import { cleanText, GalleryError, isId, newId, NAME_MAX, prepare, queued, readStamped, slugFor, writeJson, type Stamped } from "./store"
 
 export const BODY_MAX = 20_000
 export const POSTS_MAX = 200
@@ -45,14 +44,8 @@ function validPost(p: Post): Post {
   return { id: p.id, slug: p.slug, title: cleanText(p.title, NAME_MAX, "Title"), body: cleanBody(p.body), published: p.published, updated: p.updated }
 }
 
-export async function readPosts(dir: string): Promise<Post[]> {
-  let raw: unknown
-  try {
-    raw = JSON.parse(await readFile(join(dir, "posts.json"), "utf8"))
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT" || err instanceof SyntaxError) return []
-    throw err
-  }
+function toPosts(text: string): Post[] {
+  const raw: unknown = JSON.parse(text)
   const posts = Array.isArray((raw as { posts?: unknown })?.posts) ? (raw as { posts: Post[] }).posts : []
   return posts.slice(0, POSTS_MAX).flatMap((p) => {
     try {
@@ -61,6 +54,18 @@ export async function readPosts(dir: string): Promise<Post[]> {
       return []
     }
   })
+}
+
+const parsed: Stamped<Post[]> = new Map()
+
+/** The checked posts, kept until the file changes: callers read them and never change them. */
+export async function readPosts(dir: string): Promise<Post[]> {
+  try {
+    return await readStamped(parsed, join(dir, "posts.json"), toPosts)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" || err instanceof SyntaxError) return []
+    throw err
+  }
 }
 
 export type PostEdit =
@@ -73,7 +78,7 @@ export type PostEdit =
 export function savePosts(dir: string, edit: PostEdit): Promise<Post[]> {
   return queued(async () => {
     await prepare(dir)
-    let posts = await readPosts(dir)
+    let posts = structuredClone(await readPosts(dir))
     const now = new Date().toISOString()
     const find = (id: unknown) => {
       const post = isId(id) ? posts.find((p) => p.id === id) : undefined

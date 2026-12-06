@@ -6,6 +6,7 @@ import { adminConfig, type AdminConfig } from "../gallery/config"
 import { textNotFound } from "../http"
 import { GalleryError } from "../gallery/store"
 import { checkCsrf, COOKIE, readSession } from "./auth"
+import { logCap } from "@/lib/log-cap"
 
 const NO_STORE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }
 
@@ -18,6 +19,13 @@ export const notFound = () => textNotFound(NO_STORE)
 /** One line per security event. Only the event, the limiter key and a reason. */
 export function securityLog(event: string, fields: Record<string, string | number> = {}) {
   console.warn(JSON.stringify({ at: new Date().toISOString(), event, ...fields }))
+}
+
+const mayLogRefusal = logCap(30)
+
+/** For refusals anyone can cause: only so many lines a minute reach the log, so a flood cannot hide sign in failures. */
+export function refusalLog(event: string, fields: Record<string, string | number> = {}) {
+  if (mayLogRefusal()) securityLog(event, fields)
 }
 
 /** Changes must come from a page on our own origin. Browsers always send Origin on POST and DELETE. */
@@ -79,13 +87,13 @@ export function allow(req: Request, given = req.headers.get("x-csrf-token")): Al
   const config = adminConfig()
   if (!config) return notFound()
   if (!sameOrigin(req, config)) {
-    securityLog("admin.cross-origin", { path: new URL(req.url).pathname })
+    refusalLog("admin.cross-origin", { path: new URL(req.url).pathname })
     return json({ error: "Refused." }, 403)
   }
   const nonce = readSession(config.secret, cookieValue(req, COOKIE))
   if (!nonce) return json({ error: "Signed out. Sign in again." }, 401)
   if (!checkCsrf(config.secret, nonce, given)) {
-    securityLog("admin.csrf", { path: new URL(req.url).pathname })
+    refusalLog("admin.csrf", { path: new URL(req.url).pathname })
     return json({ error: "Refused." }, 403)
   }
   return { config, nonce }
