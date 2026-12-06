@@ -12,6 +12,20 @@ test.describe("without JavaScript", () => {
   })
 })
 
+test("a request that claims to be a server action gets a plain 404", async ({ request }) => {
+  for (const path of ["/", "/about", "/projects/vulnradar"]) {
+    for (const headers of [{ "next-action": "0123456789abcdef0123456789abcdef01234567" }, { "next-action": "" }]) {
+      const res = await request.post(path, { headers, data: "[]" })
+      expect(res.status(), path).toBe(404)
+      expect(await res.text(), path).toBe("")
+    }
+    const upload = await request.post(path, { multipart: { file: { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") } } })
+    expect(upload.status(), path).toBe(404)
+    // Reading a page is untouched.
+    expect((await request.get(path)).status(), path).toBe(200)
+  }
+})
+
 test.describe("a URL is a window", () => {
   test("server HTML holds the content with one h1, a title and a canonical", async ({ request }) => {
     for (const [path, h1] of [["/", "Liam Henry"], ["/projects", "Projects"], ["/projects/vulnradar", "VulnRadar"], ["/about", "About"]]) {

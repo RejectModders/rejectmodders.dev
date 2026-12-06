@@ -18,10 +18,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
         "Content-Type": "image/webp",
         "Content-Length": String(body.length),
         // Names are random and never reused, so browsers keep a photo for a
-        // year. Cloudflare keeps it for a day, so a deleted photo leaves the
+        // year. Cloudflare keeps it for an hour, so a deleted photo leaves the
         // edge soon even if nobody purges it.
         "Cache-Control": "public, max-age=31536000, immutable",
-        "CDN-Cache-Control": "public, max-age=86400",
+        "CDN-Cache-Control": "public, max-age=3600",
       },
     })
   } catch {

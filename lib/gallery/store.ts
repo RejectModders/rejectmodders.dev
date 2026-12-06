@@ -4,7 +4,7 @@
 // anything a request sent. The index is replaced atomically and every change
 // runs one at a time.
 import { randomBytes } from "node:crypto"
-import { mkdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises"
+import { mkdir, open, realpath, rename, unlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { galleryAllowed } from "./config"
 
@@ -95,9 +95,34 @@ function validIndex(raw: unknown): GalleryIndex {
 
 const indexFile = (dir: string) => join(dir, "index.json")
 
+export type Stamped<T> = Map<string, { stamp: string; value: T }>
+
+/**
+ * Reads a file and parses it, or hands back the last result while the file's size, time and number are unchanged,
+ * so a page costs one open instead of reading and checking everything. One handle does both the stat and the read,
+ * so the stamp always belongs to what was read. Callers must not change what they get; code that edits copies it.
+ * shortcut: nothing is evicted, which is fine for the two files kept here; use a small LRU for more.
+ */
+export async function readStamped<T>(cache: Stamped<T>, file: string, parse: (text: string) => T): Promise<T> {
+  const handle = await open(file, "r")
+  try {
+    const { mtimeMs, size, ino } = await handle.stat()
+    const stamp = `${mtimeMs}:${size}:${ino}`
+    const hit = cache.get(file)
+    if (hit?.stamp === stamp) return hit.value
+    const value = parse(await handle.readFile("utf8"))
+    cache.set(file, { stamp, value })
+    return value
+  } finally {
+    await handle.close()
+  }
+}
+
+const parsed: Stamped<GalleryIndex> = new Map()
+
 export async function readIndex(dir: string): Promise<GalleryIndex> {
   try {
-    return validIndex(JSON.parse(await readFile(indexFile(dir), "utf8")))
+    return await readStamped(parsed, indexFile(dir), (text) => validIndex(JSON.parse(text)))
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { albums: [] }
     throw err
@@ -149,7 +174,7 @@ export function queued<T>(task: () => Promise<T>): Promise<T> {
 export const change = <T>(dir: string, edit: (index: GalleryIndex) => T | Promise<T>): Promise<{ index: GalleryIndex; result: T }> =>
   queued(async () => {
     await prepare(dir)
-    const index = await readIndex(dir)
+    const index = structuredClone(await readIndex(dir))
     const result = await edit(index)
     await writeJson(dir, "index.json", index)
     return { index, result }

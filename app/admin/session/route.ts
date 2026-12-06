@@ -1,6 +1,6 @@
 // Owner sign in (POST) and sign out (DELETE).
 import { checkPassword, checkTotp, COOKIE, DEVICE_COOKIE, DEVICE_SECONDS, deviceToken, endAllSessions, endSession, isKnownDevice, MAX_PASSWORD, recordAttempt, SESSION_SECONDS, startSession } from "@/lib/admin/auth"
-import { allow, cookieValue, decode, json, notFound, readBody, sameOrigin, securityLog } from "@/lib/admin/guard"
+import { allow, cookieValue, decode, json, notFound, readBody, refusalLog, sameOrigin, securityLog } from "@/lib/admin/guard"
 import { clientKey, deviceKey, limiter } from "@/lib/admin/limit"
 import { adminConfig } from "@/lib/gallery/config"
 
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const config = adminConfig()
   if (!config) return notFound()
   if (!sameOrigin(req, config)) {
-    securityLog("admin.cross-origin", { path: "/admin/session" })
+    refusalLog("admin.cross-origin", { path: "/admin/session" })
     return json({ error: "Refused." }, 403)
   }
   // The body is read before an attempt slot is taken, with a time limit, so a
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const wait = limits.wait(key)
   if (wait > 0) {
     const seconds = Math.ceil(wait / 1000)
-    securityLog("admin.signin.limited", { client: key, seconds })
+    refusalLog("admin.signin.limited", { client: key, seconds })
     return json({ error: `Too many tries. Wait ${seconds} seconds.` }, 429, { "Retry-After": String(seconds) })
   }
   const done = limits.begin(key)

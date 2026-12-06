@@ -42,7 +42,9 @@ ln -sfn "releases/$version" current
 # restart the service, which runs `npm start` inside ./current
 ```
 
-`npm start` listens on port 3001 on `127.0.0.1` only, so run the proxy or Cloudflare Tunnel on the same machine; nobody can reach the app around it and send their own address headers. Both install steps should report no vulnerabilities and no deprecation warnings; stop if they do not.
+`npm start` listens on port 3001 on `127.0.0.1` only, so run the proxy or Cloudflare Tunnel on the same machine; nobody can reach the app around it and send their own address headers.
+
+A host that needs the site to listen on every address (a Pterodactyl container, for example) changes that: `next start -H 0.0.0.0 -p <port>` can then be reached by anyone who learns the address and port, without Cloudflare. They can send a made up `cf-connecting-ip`, which defeats per address sign in limits, Cloudflare Access and its firewall rules, and the traffic between Cloudflare and the site may not be encrypted. Either run `cloudflared` (a Cloudflare Tunnel) inside the same container and keep the site on `127.0.0.1`, or allow only Cloudflare's address ranges to reach the port and set Cloudflare's SSL mode to Full (strict) with a certificate on the site. Both install steps should report no vulnerabilities and no deprecation warnings; stop if they do not.
 
 Updating a single checkout in place also works (`git fetch --tags`, `git checkout "$version"`, the same four commands, then restart), but the site may serve errors while it builds.
 

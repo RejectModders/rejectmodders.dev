@@ -15,7 +15,8 @@ const PAGES = ["/", "/about", "/projects", "/projects/vulnradar", "/contact", "/
 // Kept out of search results on purpose, which Lighthouse's SEO score counts against a page.
 const NOT_LISTED = ["/terminal"]
 /** Compressed script bytes a page may load, in KB. */
-const SCRIPT_KB = { "/terminal": 200, default: 185 }
+// Raised by 5 and 10 KB with Next.js 16.5.0, whose client runtime is about 4 KB larger.
+const SCRIPT_KB = { "/terminal": 210, default: 190 }
 const ATTEMPTS = Number(process.env.ATTEMPTS ?? 3)
 
 const work = mkdtempSync(join(tmpdir(), "rejectos-lighthouse-"))
