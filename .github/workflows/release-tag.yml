@@ -50,7 +50,8 @@ jobs:
   hold:
     name: Hold a release that fails
     needs: audit
-    if: ${{ always() && github.event_name == 'release' && needs.audit.result == 'failure' }}
+    # Anything but a pass holds the release, so a timeout or a lost runner cannot let one through.
+    if: ${{ always() && github.event_name == 'release' && needs.audit.result != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
