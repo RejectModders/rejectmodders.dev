@@ -248,17 +248,18 @@ export function sizeOf(path) {
  * retry says whether another try could pass: npm or its child was killed
  * (a timeout, or memory) or the output names a network error.
  * @param {string[]} args
- * @param {{ cwd: string, env: NodeJS.ProcessEnv, minutes: number }} options
+ * @param {{ cwd: string, env: NodeJS.ProcessEnv, minutes: number, hide?: string[] }} options hide: more values to keep out
+ * of the output, such as the settings a build reads from .env itself
  * @returns {Promise<void>}
  */
-export function npm(args, { cwd, env, minutes }) {
+export function npm(args, { cwd, env, minutes, hide = [] }) {
   return new Promise((done, fail) => {
     // The arguments are fixed words, so the shell Windows needs for npm.cmd reads nothing from outside.
     const child = spawn("npm", args, { cwd, env, shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"], timeout: minutes * 60_000 })
     // A build can print the environment it got, panel variables included. The
     // secret-looking values are hidden before the output is cut, and the window
     // is that much longer, so what a cut leaves of one at its start goes too.
-    const secrets = Object.entries(env).flatMap(([name, value]) => (secretName.test(name) && value ? [value] : []))
+    const secrets = [...Object.entries(env).flatMap(([name, value]) => (secretName.test(name) && value ? [value] : [])), ...hide.filter(Boolean)]
     const extra = Math.max(0, ...secrets.map((value) => value.length))
     let output = ""
     let cut = false

@@ -134,3 +134,14 @@ test("node_modules and .next go aside for a build and come back after a failed o
   expect(putBack(root)).toBe(false)
   expect(read("node_modules/a/index.js")).toBe("old a")
 })
+
+test("a secret from .env that the environment never had is hidden when a cut would leave its end", async () => {
+  const secret = "dotenv-only-secret-" + "x".repeat(40)
+  write(join(root, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", scripts: { fail: "node print.mjs" } }))
+  // The secret starts just inside the window npm keeps, so the part that remains after the cut is its end.
+  write(join(root, "print.mjs"), `console.log(${JSON.stringify("a".repeat(3000 - 20) + secret + "z".repeat(10))}); process.exit(1)
+`)
+  const error: Error = await npm(["run", "fail"], { cwd: root, env: { ...process.env }, minutes: 2, hide: [secret] }).then(() => new Error("npm passed"), (problem: Error) => problem)
+  expect(error.message).toContain("npm run failed")
+  expect(error.message).not.toContain("x".repeat(10))
+})

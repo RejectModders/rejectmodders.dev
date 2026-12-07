@@ -97,6 +97,8 @@ Going back only copies and renames: the old files come back from `.update/previo
 
 If going back itself fails (a full disk, a file that cannot be replaced), whether at the start of a run or right after a failed build, every start tries again first and installs and builds nothing until it works, and the admin shows the reason. The old `node_modules` and `.next` come back first, so the old build serves meanwhile; the old files stay in `.update/previous` until they are all back. Copies a kill left half made (`*.update-new`) are removed on the way. A `.update/previous` that is a link rather than a folder is never followed; going back then waits for you to put the folder right.
 
+Two small limits are known. A kill at the very moment `node_modules` and `.next` are moved can make the next start rebuild the old release even though its build is still in place; that needs the network, and the start still runs the old release if it cannot. And in the 15 minutes after an install, an updater that fails to load has no saved copy to fall back to, so the crash-loop rollback waits for the next update; the site itself still starts.
+
 ### Once, by the owner
 
 1. Install the first release that has the updater by hand (Unarchive, as before).

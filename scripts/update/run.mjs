@@ -227,14 +227,14 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
       try {
         touch()
         try {
-          await npm(["ci", "--omit=dev", "--no-audit"], { cwd: root, env: npmEnv, minutes: 15 })
+          await npm(["ci", "--omit=dev", "--no-audit"], { cwd: root, env: npmEnv, minutes: 15, hide: [token, ...secrets] })
         } catch (error) {
           // The registry or the network, not the release.
           throw Object.assign(/** @type {Error} */ (error), { retry: true })
         }
         say("installed the packages from the lockfile")
         touch()
-        await npm(["run", "build"], { cwd: root, env: npmEnv, minutes: 20 })
+        await npm(["run", "build"], { cwd: root, env: npmEnv, minutes: 20, hide: [token, ...secrets] })
         say("built the site")
       } finally {
         rmSync(npmEnv.npm_config_cache, { recursive: true, force: true })
@@ -327,7 +327,7 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
       if (`v${version}` !== tag) throw new Error(`package.json of ${tag} says ${JSON.stringify(printable(version).slice(0, 40))}`)
       touch()
       try {
-        await npm(["audit", "--package-lock-only", "--audit-level=high"], { cwd: incoming, env: npmEnv, minutes: 2 })
+        await npm(["audit", "--package-lock-only", "--audit-level=high"], { cwd: incoming, env: npmEnv, minutes: 2, hide: [token, ...secrets] })
       } catch (error) {
         throw new Error(`npm audit did not pass, so ${tag} waits for the next start: ${reason(error)}`)
       }
