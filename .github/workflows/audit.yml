@@ -1,0 +1,26 @@
+# A new advisory can appear in a package that has not changed, so the lockfile is
+# checked every day, not only when a pull request runs. A failed run emails the owner.
+name: Audit
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Open advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Reads the lockfile, so nothing is installed.
+      - run: npm audit --package-lock-only --audit-level=low
