@@ -33,6 +33,55 @@ jobs:
             exit 1
           fi
 
+  signature:
+    # The same check the server's updater makes (scripts/update.mjs), so an
+    # unsigned tag, one without the commit's tree line or one off main shows
+    # up here rather than on the server.
+    name: Tag is signed with the release key and on main
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export COMMIT="$(git rev-parse HEAD)" TREE="$(git rev-parse 'HEAD^{tree}')"
+          node --input-type=module -e '
+            import { gitHub } from "./scripts/update/github.mjs"
+            import { readReleaseKey } from "./scripts/update/tag.mjs"
+            const { TAG, REPO, GH_TOKEN, COMMIT, TREE } = process.env
+            const gh = gitHub({ api: "https://api.github.com", repo: REPO, token: GH_TOKEN, key: readReleaseKey("scripts/update/release-key.pem") })
+            const { commit, tree } = await gh.signedTag(TAG)
+            if (commit !== COMMIT) throw new Error(`${TAG} names commit ${commit}, but the checkout is ${COMMIT}.`)
+            if (tree !== TREE) throw new Error(`The signed text of ${TAG} says tree ${tree}, but the tree of its commit is ${TREE}.`)
+            await gh.onMain(TAG, commit)
+            console.log(`${TAG} is signed with the release key, names the tree of its commit ${commit}, and that commit is on main.`)
+          '
+
+  production-build:
+    name: Production install and build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --omit=dev --no-fund && npm run build
+
   audit:
     name: No high or critical advisory
     runs-on: ubuntu-24.04

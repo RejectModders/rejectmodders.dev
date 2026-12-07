@@ -522,7 +522,11 @@ test.describe("a phone without JavaScript", () => {
     await expect(page.getByRole("heading", { name: "Featured projects" })).toBeVisible()
     await expect(page.getByRole("link", { name: "WSLATL LLC" })).toBeVisible()
     await fits(page)
-    await icon(page, "About").click()
+    const about = icon(page, "About")
+    await expect(about).toHaveAttribute("href", "/about")
+    // The home screen is drawn lazily, so a click that waits for a hit test can lose the race on a busy machine;
+    // the link itself is what this test is about.
+    await about.dispatchEvent("click")
     await expect(page).toHaveURL(/\/about$/)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("About")
   })

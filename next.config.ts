@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // No page uses next/image, so the optimizer endpoint stays off.
   images: { unoptimized: true },
   poweredByHeader: false,
+  // The build checks the site only: the tests need the development packages, which the server does not install.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   devIndicators: false,
   // The preview tunnels used during development.
   allowedDevOrigins: ["sandbox.rejectmodders.dev", "sandbox.vulnradar.dev"],

@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test"
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { request as http } from "node:http"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -519,4 +519,90 @@ test("security panel: recent attempts without secrets, and sign out everywhere e
   expect(out.status()).toBe(200)
   for (const s of [one, two]) expect((await edit(request, s.headers, { op: "create-album", name: "After sign out" })).status).toBe(401)
   await other.dispose()
+})
+
+// No test here sends a right password to /admin/update: that would end the
+// test server. The accepted restart is covered in tests/unit/update/admin.spec.ts.
+test("restart and update refuses: signed out, another origin, no CSRF token, GET, a wrong password, past the limit, too soon", async ({ request, playwright }) => {
+  const { cookie, csrf, headers } = await signIn(request)
+  const fresh = await playwright.request.newContext({ baseURL: ORIGIN })
+  const restart = (h: Record<string, string>, password = "not the password", ip = "192.0.2.90") =>
+    fresh.post("/admin/update", { headers: { "cf-connecting-ip": ip, ...h }, data: { password } })
+
+  expect((await fresh.get("/admin/update", { headers })).status()).toBe(404)
+  expect((await restart({ origin: ORIGIN, "x-csrf-token": csrf })).status()).toBe(401)
+  expect((await restart({ ...headers, origin: "https://evil.example" })).status()).toBe(403)
+  expect((await restart({ ...headers, "sec-fetch-site": "cross-site" })).status()).toBe(403)
+  expect((await restart({ cookie, origin: ORIGIN })).status()).toBe(403)
+  expect((await restart({ ...headers, "x-csrf-token": "x".repeat(43) })).status()).toBe(403)
+
+  for (let i = 0; i < 5; i++) {
+    const wrong = await restart(headers)
+    expect(wrong.status()).toBe(403)
+    expect(await wrong.json()).toEqual({ error: "Wrong password." })
+  }
+  const limited = await restart(headers)
+  expect(limited.status()).toBe(429)
+  expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0)
+  expect((await restart(headers, PASSWORD)).status(), "even the right password waits").toBe(429)
+
+  // A restart a minute ago, as the guard records it in .update: refused before the password is even read.
+  const dir = resolve(".update")
+  const made = !existsSync(dir)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, "restart.json"), JSON.stringify({ at: Date.now() - 60_000 }))
+  try {
+    const soon = await restart(headers, "not the password", "192.0.2.91")
+    expect(soon.status()).toBe(429)
+    expect((await soon.json()).error).toContain("less than ten minutes ago")
+  } finally {
+    rmSync(join(dir, "restart.json"))
+    if (made) rmSync(dir, { recursive: true })
+  }
+  // Still up: nothing above ended the process.
+  expect((await request.get("/")).status()).toBe(200)
+  await fresh.dispose()
+})
+
+test("the updates block: keyboard, an in-page confirmation, the answer read out, phone and tablet widths", async ({ page, errors }) => {
+  test.slow()
+  await page.goto("/admin")
+  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).click()
+  const block = page.locator(".admin-update")
+  await expect(block.getByRole("heading", { name: "Updates" })).toBeVisible()
+  await expect(block).toContainText(`v${(JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version}`)
+  // The test server is started with plain `next start`, not the updater's startup line, so GitHub is not asked.
+  await expect(block).toContainText("would only restart the site")
+  await expect(block).toContainText("Not checked")
+
+  const open = block.getByRole("button", { name: "Restart and update" })
+  await open.focus()
+  await page.keyboard.press("Enter")
+  await expect(open).toHaveAttribute("aria-expanded", "true")
+  await expect(block.getByLabel("Password")).toBeFocused()
+  await expect(block).toContainText("goes down for a few minutes")
+  await block.getByRole("button", { name: "Cancel" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(block.getByLabel("Password")).toHaveCount(0)
+  await expect(open).toBeFocused()
+  await expect(open).toHaveAttribute("aria-expanded", "false")
+
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("a wrong password")
+  await page.keyboard.press("Enter")
+  await expect(block.getByRole("status")).toHaveText("Wrong password.")
+  // Chromium reports the refused request itself as a console error; that one is expected.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.includes("status of 403")))
+
+  const view = page.viewportSize()!
+  for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(size)
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" })
+      await check(page, `updates block, ${colorScheme}, ${size.width} wide`, ".admin-update")
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${size.width} wide scrolls sideways`).toBe(true)
+    }
+  }
+  await page.setViewportSize(view)
 })

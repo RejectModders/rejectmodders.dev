@@ -51,6 +51,24 @@ jobs:
       - name: Build
         run: npm run build
 
+  production-build:
+    # The server's updater installs with --omit=dev and builds, so that has to work.
+    name: Production install and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --omit=dev --no-fund && npm run build
+      # @playwright/test still comes along: Next.js lists it as an optional peer.
+      - name: No development package was installed
+        run: test ! -e node_modules/eslint && test ! -e node_modules/@axe-core/playwright
+
   specs:
     name: Specs (${{ matrix.engine }})
     runs-on: ubuntu-24.04
