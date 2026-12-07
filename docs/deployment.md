@@ -48,6 +48,63 @@ A host that needs the site to listen on every address (a Pterodactyl container, 
 
 Updating a single checkout in place also works (`git fetch --tags`, `git checkout "$version"`, the same four commands, then restart), but the site may serve errors while it builds.
 
+## Updating itself on a Pterodactyl container
+
+On a container whose root (`/home/container`) is the site folder, the site can install new releases itself each time it starts. The startup line is:
+
+```bash
+node scripts/update.mjs && node node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${SERVER_PORT}
+```
+
+Nothing in it fetches a package at start (no `npx`). `scripts/update.mjs` always ends with exit code 0, so a failed check never keeps the site down.
+
+### What it does at each start
+
+1. Asks GitHub's public API for the latest release (with `GITHUB_TOKEN` from the environment or `.env` if set, sent to api.github.com only). Any error, or no answer within two minutes, means no update this time.
+2. Checks it (see the list below), downloads the tarball of that exact commit into `.update/incoming/`, unpacks it itself and compares every file with the commit's tree.
+3. Runs `npm audit --package-lock-only --audit-level=high` on the release's own lockfile.
+4. With the site stopped, copies every file about to change or go to `.update/previous/`, writes the new files and removes the ones the new release no longer has.
+5. Runs `npm ci --omit=dev` from the release's lockfile (which deletes `node_modules` first, so nothing stale survives; npm's cache is `.update/npm-cache` and is removed afterwards), then `npm run build`.
+
+Each step writes one line starting with `[update]` to the console. The state (installed tag and commit, the last check and its result, failed tags) is in `.update/state.json`. No token or `.env` value is ever written to either.
+
+The first start after the updater was installed by hand has no state yet. It runs the same `npm ci --omit=dev` and `npm run build` before the site starts, so the container ends up exactly as an update leaves it. The same happens whenever the version in `package.json` is not the one the state file records, for example after a release was unpacked by hand again.
+
+### What it refuses
+
+A release is installed only when all of these hold. Anything else leaves the site as it is and is logged.
+
+- The tag is `vX.Y.Z`, newer than the version in `package.json`, and not in the failed list.
+- `refs/tags/<tag>` is an annotated tag (a lightweight tag carries no signature) whose OpenPGP signature checks out on the server against the key in `scripts/update/release-key.pem` (fingerprint ending `ACEDEAE0`). The signed text names this tag and the commit, and the tag object rebuilt from it has the sha the ref points at. GitHub must call the signature verified as well, but its word alone is not enough: a stolen account could add a key there.
+- The commit is on `main`: it is main's head or behind it, compared by sha. A tag named `main` refuses every release, since it could stand in for the branch.
+- The tarball holds only plain files and folders inside the release (no links, devices, absolute paths or `..`), stays under 30 MB packed, 150 MB unpacked and 3,000 entries, and matches the commit's tree file by file, with nothing added or missing.
+- `package.json` in it carries the tag's version.
+- `npm audit` finds no high or critical advisory. A registry that does not answer refuses the release too; it is tried again at the next start.
+
+### Never touched
+
+`.env` and every other `.env*` file, `gallery/` and the `GALLERY_DIR` folder when it is inside the site folder, `.update/` itself, and any file that neither the old nor the new release lists.
+
+### Going back
+
+- **A failed install or build:** the old files come back from `.update/previous/`, the old version is installed and built again, and the tag is marked failed.
+- **A kill halfway (a restart, a crash, the container stopping):** the next start sees the unfinished update in the state file and does the same before anything else.
+- **Three starts within 15 minutes of an install:** taken as a crash loop. The old version comes back and the new tag is marked failed. Two restarts of your own right after an update count too.
+
+A failed tag is skipped from then on. To try it again, remove it from `"failed"` in `.update/state.json` and restart.
+
+### Once, by the owner
+
+1. Install the first release that has the updater by hand (Unarchive, as before).
+2. Change the startup line in the panel to the one above.
+3. Make sure crash detection is on for the server, so Wings restarts the site after a crash.
+4. Allow the hidden `.update/` folder in the site folder (the old files and the download, about 20 MB).
+5. On GitHub, add a ruleset for `v*` tags (only you may create, move or delete them) and turn on immutable releases.
+
+From then on a release is: the version pull request, `git tag -s v<version>` on main, push the tag, publish the release. The release tag check fails the tag if it is not signed with the release key or not on main. The zip is optional.
+
+The signing key is the anchor. It can only change in a release signed by the old key, which brings the new `release-key.pem`.
+
 ## Check it
 
 ```bash

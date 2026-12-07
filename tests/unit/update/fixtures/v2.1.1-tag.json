@@ -1,0 +1,36 @@
+{
+  "ref": {
+    "ref": "refs/tags/v2.1.1",
+    "node_id": "REF_kwDOOGHM0bByZWZzL3RhZ3MvdjIuMS4x",
+    "url": "https://api.github.com/repos/RejectModders/rejectmodders.dev/git/refs/tags/v2.1.1",
+    "object": {
+      "sha": "2bc11594ad8b046220778ef57b71d3f916bd9bde",
+      "type": "tag",
+      "url": "https://api.github.com/repos/RejectModders/rejectmodders.dev/git/tags/2bc11594ad8b046220778ef57b71d3f916bd9bde"
+    }
+  },
+  "tag": {
+    "node_id": "TA_kwDOOGHM0doAKDJiYzExNTk0YWQ4YjA0NjIyMDc3OGVmNTdiNzFkM2Y5MTZiZDliZGU",
+    "sha": "2bc11594ad8b046220778ef57b71d3f916bd9bde",
+    "url": "https://api.github.com/repos/RejectModders/rejectmodders.dev/git/tags/2bc11594ad8b046220778ef57b71d3f916bd9bde",
+    "tagger": {
+      "name": "RejectModders",
+      "email": "liamkael2007@gmail.com",
+      "date": "2026-12-06T05:59:19Z"
+    },
+    "object": {
+      "sha": "f2a2f8458a35f18c846d49b6bd19d91b30ac3a3a",
+      "type": "commit",
+      "url": "https://api.github.com/repos/RejectModders/rejectmodders.dev/git/commits/f2a2f8458a35f18c846d49b6bd19d91b30ac3a3a"
+    },
+    "tag": "v2.1.1",
+    "message": "v2.1.1\n-----BEGIN PGP SIGNATURE-----\n\niQIzBAABCAAdFiEEiD1giTOHWSxbjsqiQkq8Fazt6uAFAmsU+bkACgkQQkq8Fazt\n6uCsoA//fMVLc/eQ0EV/kCXIZgWXhG6CR220J7Fm/FfffLxodvs0sXS831GmOJ0j\nVRuKyflFSBrTJ5vO1qzjMg8o7TndkrxKjl8Hq/z/WG92EuQqUOsRnXozGe2GrcxX\nszVUka9eRedioFYQhK8d33ojja2odLGvcXFyy8TgdZWUZ8UOfAUyoByRXegP9+OY\nn0lDaS3h/LiKrqEZnY2OKOy4ll2Lv7nt8MqcL0W+pS0ifThuPpj6vXNQxndtBXu0\nTxMDt51D04dUUvb7XON2oMO0OGrntZ/W+TRA34Lul5mYVtLN1KicMNE6j3awdU9F\n9VDs2I50siQb6ydFZE7ZJXKBp0nT1WyTDEyyeb470v6CRzBCUIHgmrKUIYmDooPU\n3i+QlD3flmbC+2Wlfv6vM52mtouwMayocsNpUje7Q6Vdb8FQfVEYNsOE+x2pIv71\nuhUXJfPAurnVzDgLZ1AJ+B0XIZVsuBJ/T7bWxLsSDq31H4iQ9MNxfG1f/jd2pQbI\nKKTru/xKjnPGCn538s7E32/GL7ZZ+FqjI9Zib5yBfbDwtcsITzfByYOzIwssEXOT\ntrdUYXo28R0sz3Sy4ze92LIV2Ri0S6LhbYQ+nSO/U7WV80Y1+g9LZd6k1zVEoj1Y\nPQl9YgQJ2eBxQL0/pCQi5eKnljuPQ6Or8aBiaVzFtq40INZWm+c=\n=S6Ay\n-----END PGP SIGNATURE-----\n",
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\niQIzBAABCAAdFiEEiD1giTOHWSxbjsqiQkq8Fazt6uAFAmsU+bkACgkQQkq8Fazt\n6uCsoA//fMVLc/eQ0EV/kCXIZgWXhG6CR220J7Fm/FfffLxodvs0sXS831GmOJ0j\nVRuKyflFSBrTJ5vO1qzjMg8o7TndkrxKjl8Hq/z/WG92EuQqUOsRnXozGe2GrcxX\nszVUka9eRedioFYQhK8d33ojja2odLGvcXFyy8TgdZWUZ8UOfAUyoByRXegP9+OY\nn0lDaS3h/LiKrqEZnY2OKOy4ll2Lv7nt8MqcL0W+pS0ifThuPpj6vXNQxndtBXu0\nTxMDt51D04dUUvb7XON2oMO0OGrntZ/W+TRA34Lul5mYVtLN1KicMNE6j3awdU9F\n9VDs2I50siQb6ydFZE7ZJXKBp0nT1WyTDEyyeb470v6CRzBCUIHgmrKUIYmDooPU\n3i+QlD3flmbC+2Wlfv6vM52mtouwMayocsNpUje7Q6Vdb8FQfVEYNsOE+x2pIv71\nuhUXJfPAurnVzDgLZ1AJ+B0XIZVsuBJ/T7bWxLsSDq31H4iQ9MNxfG1f/jd2pQbI\nKKTru/xKjnPGCn538s7E32/GL7ZZ+FqjI9Zib5yBfbDwtcsITzfByYOzIwssEXOT\ntrdUYXo28R0sz3Sy4ze92LIV2Ri0S6LhbYQ+nSO/U7WV80Y1+g9LZd6k1zVEoj1Y\nPQl9YgQJ2eBxQL0/pCQi5eKnljuPQ6Or8aBiaVzFtq40INZWm+c=\n=S6Ay\n-----END PGP SIGNATURE-----\n",
+      "payload": "object f2a2f8458a35f18c846d49b6bd19d91b30ac3a3a\ntype commit\ntag v2.1.1\ntagger RejectModders <liamkael2007@gmail.com> 1796536759 -0600\n\nv2.1.1\n",
+      "verified_at": "2026-12-06T08:05:07Z"
+    }
+  }
+}

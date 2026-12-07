@@ -11,6 +11,9 @@ tsconfig.tsbuildinfo
 # Photos, when GALLERY_DIR points inside the checkout
 /gallery/
 
+# The updater's state, downloads and old files on the server
+/.update/
+
 # IDE
 .idea/
 
