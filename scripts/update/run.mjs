@@ -3,14 +3,16 @@
 // build when the site needs it (a first start, a release put in by hand, or a
 // build that did not finish). Every option is passed in, so the tests can run
 // it against a site folder, GitHub and npm of their own.
-import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { filesIn, gitHub } from "./github.mjs"
-import { backUp, dropAside, keeper, npm, plainPath, putBack, readState, restore, setAside, sizeOf, writeRelease, writeState } from "./install.mjs"
+import { backUp, dropAside, keeper, npm, plainPath, putBack, readState, restore, secretName, setAside, sizeOf, writeRelease, writeState } from "./install.mjs"
 import { isNewer, parseVersion, printable } from "./tag.mjs"
 
 const minute = 60_000
 const crashWindow = 15 * minute
+// Starts count toward a crash loop only when each comes this soon after the one before.
+const loopGapMs = 3 * minute
 const checkMs = 2 * minute
 // A release rolled back for a cause that may pass (a crash loop, a kill, the
 // network) waits this long before another try, and is failed for good at the third.
@@ -40,35 +42,81 @@ const freeBytes = (path) => {
 }
 
 /**
- * Takes .update/lock for this process. A lock held by another live process
- * younger than half an hour wins; one left by a dead process (or by this pid in
- * an earlier life of the container) is taken over.
- * @param {string} lock
+ * When a process started, in the kernel's ticks since boot, from Linux's
+ * /proc; null elsewhere. Two processes that had the same pid differ here.
+ * @param {number} pid
+ * @returns {string | null}
  */
-function takeLock(lock) {
-  for (let i = 0; i < 2; i++) {
+export function processStart(pid) {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
+    // The fields after the name in brackets, from the third on; the 22nd is the start time.
+    return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether the start that wrote lock (its pid, start time and the moment it
+ * took the lock) still holds it: younger than half an hour, a process with
+ * that pid alive and not this one (a container restart reuses low pids), and
+ * where start times can be read, the same process rather than a new one that
+ * was given the pid.
+ * @param {string} lock @param {string} text @param {(pid: number) => string | null} startOf
+ */
+function held(lock, text, startOf) {
+  const [word, started] = text.split(" ")
+  const pid = Number(word)
+  if (Date.now() - statSync(lock).mtimeMs >= lockMs || !Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false
+  try {
+    process.kill(pid, 0)
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code !== "EPERM") return false
+  }
+  if (!started || started === "-") return true
+  const now = startOf(pid)
+  return now === null || now === started
+}
+
+/**
+ * Takes .update/lock for this process and returns what it wrote, or null when
+ * another start holds it. A stale lock is renamed to a name of this process's
+ * own before it goes, so when two starts find it stale at once only one
+ * removes it, and the other gives back a fresh lock it moved by mistake.
+ * @param {string} lock
+ * @param {(pid: number) => string | null} [startOf] for the tests
+ */
+export function takeLock(lock, startOf = processStart) {
+  const mine = `${process.pid} ${startOf(process.pid) ?? "-"} ${Date.now()}`
+  for (let i = 0; i < 3; i++) {
     try {
-      writeFileSync(lock, String(process.pid), { flag: "wx" })
-      return true
+      writeFileSync(lock, mine, { flag: "wx" })
+      return mine
     } catch (error) {
       if (/** @type {NodeJS.ErrnoException} */ (error).code !== "EEXIST") throw error
     }
-    let alive = false
+    let seen = ""
     try {
-      const pid = Number(readFileSync(lock, "utf8"))
-      if (Date.now() - statSync(lock).mtimeMs < lockMs && Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid) {
-        try {
-          process.kill(pid, 0)
-          alive = true
-        } catch (error) {
-          alive = /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM"
-        }
-      }
-    } catch {}
-    if (alive) return false
-    rmSync(lock, { force: true })
+      seen = readFileSync(lock, "utf8")
+      if (held(lock, seen, startOf)) return null
+    } catch {
+      continue
+    }
+    const aside = `${lock}.${process.pid}`
+    try {
+      renameSync(lock, aside)
+    } catch {
+      continue
+    }
+    if (readFileSync(aside, "utf8") === seen) rmSync(aside, { force: true })
+    else {
+      // shortcut: with three or more starts at once, this can still put one lock over another; only one start runs at a time in the container.
+      renameSync(aside, lock)
+      return null
+    }
   }
-  return false
+  return null
 }
 
 /**
@@ -90,7 +138,7 @@ export async function readSettings(root) {
     const { loadEnvConfig } = (await import("@next/env")).default
     const loaded = loadEnvConfig(root, false, { info() {}, error() {} }, true)
     combined = loaded.combinedEnv
-    secrets = Object.entries(loaded.parsedEnv ?? {}).flatMap(([name, value]) => (/TOKEN|SECRET|HASH|PASSWORD|KEY/i.test(name) && value ? [value] : []))
+    secrets = Object.entries(loaded.parsedEnv ?? {}).flatMap(([name, value]) => (secretName.test(name) && value ? [value] : []))
   } catch (error) {
     note = `could not read the .env files (${reason(error)}), so only the environment counts`
   }
@@ -148,13 +196,17 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
   const dir = join(root, ".update")
   mkdirSync(dir, { recursive: true })
   const lock = join(dir, "lock")
-  if (busy.has(dir) || !takeLock(lock)) return say("another start is updating this site right now, so this one leaves it alone")
+  const mine = busy.has(dir) ? null : takeLock(lock)
+  if (!mine) return say("another start is updating this site right now, so this one leaves it alone")
   busy.add(dir)
   try {
     await start()
   } finally {
     busy.delete(dir)
-    rmSync(lock, { force: true })
+    // Only while it is still this start's: one that ran past the half hour may have lost it to another.
+    try {
+      if (readFileSync(lock, "utf8") === mine) rmSync(lock, { force: true })
+    } catch {}
   }
 
   async function start() {
@@ -310,7 +362,7 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
       } finally {
         rmSync(incoming, { recursive: true, force: true })
       }
-      delete state.held[tag]
+      // A hold stays until the 15 minutes after this install pass cleanly, so a release that keeps crashing is failed at the third rollback.
       Object.assign(state, { installed: { tag, commit, files: newFiles, at: now() }, phase: "idle", starts: [now()], needsBuild: false, build: null })
       save()
       return `installed ${tag}`
@@ -347,6 +399,13 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
     // Undo what a kill left half done: a build first, then a swap; else count crash-loop starts.
     const asked = planned()
     let stuck = false
+    /** Going back failed: the swap, .update/previous and the saved node_modules and .next stay for the next start to try again. @param {unknown} error */
+    const goingBackFailed = (error) => {
+      stuck = true
+      say(`going back did not work: ${reason(error)}. Every start tries again, and no update is installed until it works`)
+      state.attention = brief(`Going back to ${state.swap?.from.tag ?? "the version before"} did not work: ${reason(error)}`)
+      save()
+    }
     try {
       if (state.building) {
         say("a build did not finish, putting the node_modules and .next from before it back")
@@ -359,26 +418,26 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
         rollBack(true)
       } else if (state.swap) {
         if (state.installed?.tag !== state.swap.to || now() - (state.installed.at ?? 0) >= crashWindow) {
-          // The 15 minutes are over: the new version stays, and what was kept to go back goes.
+          // The 15 minutes are over: the new version stays, what was kept to go back goes, and so does any hold on it.
+          delete state.held[state.swap.to]
           state.swap = null
           dropAside(root)
           save()
         } else if (asked) {
           say("this start is the restart asked for in the admin, so it is not counted as a crash")
         } else {
-          state.starts = [...state.starts, now()].filter((at) => now() - at < crashWindow)
+          state.starts = [...state.starts, now()]
           save()
-          if (state.starts.length >= 3) {
-            say(`${state.swap.to} started ${state.starts.length} times within 15 minutes of its install, going back`)
+          // The install's own start, then each start soon after the one before; restarts minutes apart are not a crash loop.
+          const loops = state.starts.filter((at, index) => index === 0 || at - state.starts[index - 1] <= loopGapMs).length
+          if (loops >= 3) {
+            say(`${state.swap.to} started ${loops} times in quick succession within 15 minutes of its install, going back`)
             rollBack(true)
           }
         }
       }
     } catch (error) {
-      stuck = true
-      say(`going back did not work: ${reason(error)}. Every start tries again, and no update is installed until it works`)
-      state.attention = brief(`Going back to ${state.swap?.from.tag ?? "the version before"} did not work: ${reason(error)}`)
-      save()
+      goingBackFailed(error)
     }
 
     let result = "no update: going back did not work, see the console"
@@ -388,6 +447,8 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
       } catch (error) {
         result = `no update: ${reason(error)}`
         rmSync(incoming, { recursive: true, force: true })
+        // An install whose build failed and whose going back failed too: the same as above, never a build over a half restored folder.
+        if (state.phase !== "idle") goingBackFailed(error)
       }
     }
     say(result)

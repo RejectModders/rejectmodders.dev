@@ -36,8 +36,13 @@ const windows = process.platform === "win32"
 // Characters no file name may hold: those Windows refuses, control characters, and both slashes.
 const forbidden = /[\u0000-\u001f\u007f<>:"|?*\\/]/
 
-// Names Windows keeps for devices, and names it would quietly change.
-const windowsOnly = /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\..*)?$|[. ]$/i
+// Names Windows would read as another file: a short name such as ENV~1 for
+// .env, or one ending in a dot or a space, which it trims. Refused on every
+// system, so a release installs the same everywhere.
+const otherName = /~\d|[. ]$/
+
+// Names Windows keeps for devices.
+const windowsOnly = /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\..*)?$/i
 
 /** @param {string} name */
 const shown = (name) => JSON.stringify(name.length > 120 ? `${name.slice(0, 120)}...` : name)
@@ -176,7 +181,7 @@ function placeOf(dir, name, seen) {
   const parts = name.split("/")
   if (parts.length > 1 && parts.at(-1) === "") parts.pop()
   for (const part of parts) {
-    if (part === "" || part === "." || part === ".." || forbidden.test(part) || (windows && windowsOnly.test(part))) {
+    if (part === "" || part === "." || part === ".." || forbidden.test(part) || otherName.test(part) || (windows && windowsOnly.test(part))) {
       throw new Error(`The download holds ${shown(name)}, which is not a plain path inside the release, so nothing was installed.`)
     }
   }

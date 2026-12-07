@@ -28,9 +28,18 @@ export function writeState(dir, state) {
   renameSync(`${file}.tmp`, file)
 }
 
-/** A path as a git tree lists one: relative, forward slashes, no way up. @param {unknown} path */
+/**
+ * A path as a git tree lists one: relative, forward slashes, no way up. Also
+ * no part Windows could read as another name: a short name such as ENV~1 for
+ * .env, or one ending in a dot or a space, which it trims. Refused everywhere,
+ * so a release installs the same on every system.
+ * @param {unknown} path
+ */
 export const plainPath = (path) =>
-  typeof path === "string" && path.split("/").every((part) => part !== "" && part !== "." && part !== ".." && !/[\\:\0]/.test(part))
+  typeof path === "string" && path.split("/").every((part) => part !== "" && part !== "." && part !== ".." && !/[\\:\0]|~\d|[. ]$/.test(part))
+
+/** Setting names whose values never go in a log or the state file. */
+export const secretName = /TOKEN|SECRET|HASH|PASSWORD|KEY/i
 
 /**
  * Which paths the updater must leave alone. Compared without case, since on a
@@ -114,6 +123,7 @@ export function backUp(root, oldFiles, newFiles, keep) {
   /** @type {string[]} */
   const added = []
   for (const path of new Set([...oldFiles, ...newFiles])) {
+    if (!plainPath(path)) throw new Error(`${JSON.stringify(path)} is not a plain path, so nothing was changed.`)
     if (keep(path)) continue
     const target = placeIn(root, path)
     const stat = lstatSync(target, { throwIfNoEntry: false })
@@ -168,7 +178,10 @@ export function restore(root, added, keep) {
     prune(root, target)
   }
   const previous = join(root, ".update", "previous")
-  if (!existsSync(previous)) return
+  const saved = lstatSync(previous, { throwIfNoEntry: false })
+  if (!saved) return
+  // A link (or junction) in its place could point anywhere, so it is never followed.
+  if (!saved.isDirectory()) throw new Error(".update/previous is not a plain folder, so nothing was put back from it.")
   for (const path of filesIn(previous)) {
     const from = join(previous, ...path.split("/"))
     // Only the plain files backUp saved: a link put there is skipped, not followed.
@@ -218,7 +231,8 @@ export function sizeOf(path) {
 }
 
 /**
- * Runs npm with fixed arguments and fails with the end of its output. The
+ * Runs npm with fixed arguments and fails with the end of its output, with the
+ * values of secret-looking settings in env hidden. The
  * output is kept back on success so the log stays one line a step. The error's
  * retry says whether another try could pass: npm or its child was killed
  * (a timeout, or memory) or the output names a network error.
@@ -239,7 +253,9 @@ export function npm(args, { cwd, env, minutes }) {
     child.on("error", fail)
     child.on("close", (code, signal) => {
       if (code === 0) return done()
-      const tail = output.trim().split("\n").slice(-15).join("\n")
+      let tail = output.trim().split("\n").slice(-15).join("\n")
+      // A build can print the environment it got, panel variables included; the secret-looking ones are hidden here.
+      for (const [name, value] of Object.entries(env)) if (secretName.test(name) && value && value.length >= 8) tail = tail.replaceAll(value, "[hidden]")
       const retry = signal !== null || /\bsignal SIG[A-Z]+|fetch failed|Failed to fetch|E(NOTFOUND|AI_AGAIN|CONNREFUSED|CONNRESET|TIMEDOUT|HOSTUNREACH|NETUNREACH)\b/.test(output)
       fail(Object.assign(new Error(`npm ${args[0]} failed (${signal ?? `exit code ${code}`})${tail ? `:\n${tail}` : ""}`), { retry }))
     })

@@ -8,26 +8,58 @@
 // commit's tree in its signed text, on main, a download whose files are that
 // tree, and a lockfile with no high or critical advisory. Then it swaps the
 // files, runs npm ci --omit=dev and builds. A failed build, a kill halfway, or
-// three starts within 15 minutes of an install put the old version back. It
-// exits with code 0 whatever happens here, and the `;` in the startup line
+// three quick starts within 15 minutes of an install put the old version back.
+// It exits with code 0 whatever happens here, and the `;` in the startup line
 // starts the site even if node itself fails. See docs/deployment.md.
+//
+// This file only loads the updater in scripts/update/ and runs it. Keep it
+// that small and keep what it calls (readSettings, run, releaseSource,
+// readReleaseKey) the same from release to release: it is also how a start
+// runs the copy saved in .update/previous when the files in scripts/update/
+// are half swapped.
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 let hide = (/** @type {string} */ text) => text
+/** @param {unknown} error */
+const message = (error) => hide(error instanceof Error ? error.message : String(error)).replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ")
+
+/** The updater in dir, imported here rather than at the top, so a damaged or half-written one is caught below. @param {string} dir */
+async function load(dir) {
+  const from = (/** @type {string} */ name) => import(pathToFileURL(join(dir, name)).href)
+  const [{ releaseSource }, { readSettings, run }, { readReleaseKey }] = await Promise.all([from("github.mjs"), from("run.mjs"), from("tag.mjs")])
+  return { releaseSource, readSettings, run, key: readReleaseKey(join(dir, "release-key.pem")) }
+}
 
 try {
-  // Imported here rather than at the top, so a damaged or half-written updater is caught below.
-  const { releaseSource } = await import("./update/github.mjs")
-  const { readSettings, run } = await import("./update/run.mjs")
-  const { readReleaseKey } = await import("./update/tag.mjs")
+  let updater
+  try {
+    updater = await load(join(root, "scripts", "update"))
+  } catch (error) {
+    // A kill while the updater's own files were being replaced can leave new and
+    // old ones that do not load together. The whole copy saved before the swap
+    // does, and it puts the old release back.
+    let phase = "idle"
+    try {
+      phase = JSON.parse(readFileSync(join(root, ".update", "state.json"), "utf8")).phase
+    } catch {}
+    if (phase === "idle") throw error
+    console.log(`[update] the updater does not load (${message(error)}), so the copy saved before the update runs`)
+    updater = await load(join(root, ".update", "previous", "scripts", "update"))
+  }
+  const { releaseSource, readSettings, run, key } = updater
   const { env, token, galleryDir, secrets, note } = await readSettings(root)
-  if (token) hide = (text) => text.replaceAll(token, "[token]")
+  hide = (text) => {
+    let out = token ? text.replaceAll(token, "[token]") : text
+    for (const secret of secrets) if (secret.length >= 8) out = out.replaceAll(secret, "[hidden]")
+    return out
+  }
   if (note) console.log(`[update] ${note}`)
-  await run({ root, ...releaseSource, token, secrets, galleryDir, env, key: readReleaseKey(join(root, "scripts", "update", "release-key.pem")) })
+  await run({ root, ...releaseSource, token, secrets, galleryDir, env, key })
 } catch (error) {
-  console.log(`[update] stopped: ${hide(error instanceof Error ? error.message : String(error)).replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ")}`)
+  console.log(`[update] stopped: ${message(error)}`)
 }
 // Open connections must not hold the site back.
 process.exit(0)

@@ -46,6 +46,15 @@ test("a path with a way out, or an absolute one, is refused", async () => {
   }
 })
 
+test("names Windows would read as another file (short names, a trailing dot or space) are refused on every system", async () => {
+  for (const name of ["ENV~1", "ENV~1.LOC", "UPDATE~1/x", "NODE_M~1/x", "NEXT~1/x", "app./x", "app /x", "page.txt.", "page.txt "]) {
+    expect(await refused([...start, { name: `${top}/${name}`, content: "x" }])).toContain("not a plain path inside the release")
+  }
+  // A tilde with no digit after it is an ordinary name.
+  await unpack(archive([...start, { name: `${top}/notes~draft.txt`, content: "x" }]))
+  expect(readFileSync(join(dest, "notes~draft.txt"), "utf8")).toBe("x")
+})
+
 test("links, devices and pipes are refused", async () => {
   expect(await refused([...start, { name: `${top}/node_modules`, type: "2", linkname: "/home/container" }])).toContain("a symbolic link")
   expect(await refused([...start, { name: `${top}/lock`, type: "1", linkname: "../../outside.txt" }])).toContain("a hard link")

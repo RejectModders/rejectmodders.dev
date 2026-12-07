@@ -2,11 +2,14 @@
 // a registry, all on this machine. npm ci, npm audit and the build really run.
 import { expect, test } from "@playwright/test"
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import fs, { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { run } from "../../../scripts/update/run.mjs"
+import { filesIn } from "../../../scripts/update/github.mjs"
+import { backUp, keeper, writeRelease } from "../../../scripts/update/install.mjs"
+import { processStart, run, takeLock } from "../../../scripts/update/run.mjs"
 import { archiveOf, commitOf, fakeGitHub, fakeRegistry, releaseMessage, tagText, throwawayKey, type Files, type Release } from "./helpers"
 
 // On a busy Windows machine a connection to 127.0.0.1 now and then times out
@@ -43,6 +46,8 @@ if (version === process.env.UPDATE_TEST_KILL) {
   process.exit(1)
 }
 if (version === process.env.UPDATE_TEST_FAIL) {
+  // A folder where a saved file must go back makes going back fail too, as a full disk would.
+  if (process.env.UPDATE_TEST_BLOCK) mkdirSync(process.env.UPDATE_TEST_BLOCK, { recursive: true })
   console.error(process.env.UPDATE_TEST_SAY ?? "")
   console.error("the build failed on purpose")
   process.exit(1)
@@ -206,7 +211,7 @@ test("three quick starts within 15 minutes of an install put the old version bac
   await start(fake.api, { now: t0 + minute })
   expect(version()).toBe("1.1.0")
   const lines = await start(fake.api, { now: t0 + 2 * minute })
-  expect(lines.join("\n")).toContain("v1.1.0 started 3 times within 15 minutes of its install, going back")
+  expect(lines.join("\n")).toContain("v1.1.0 started 3 times in quick succession within 15 minutes of its install, going back")
   expect(snapshot()).toEqual(before)
   // node_modules and .next of 1.0.0 come back as they were, with no npm ci and no build.
   expect(read(".next/BUILD_ID")).toBe("1.0.0")
@@ -220,6 +225,9 @@ test("three quick starts within 15 minutes of an install put the old version bac
   const later = await start(fake.api, { now: t0 + 7 * hour })
   await fake.close()
   expect(later.at(-1)).toBe("[update] installed v1.1.0")
+  // The hold stays until the 15 minutes after the install pass without a crash loop.
+  expect(state().held).toMatchObject({ "v1.1.0": { tries: 1 } })
+  await start(fake.api, { now: t0 + 7 * hour + 16 * minute })
   expect(state().held).toEqual({})
 })
 
@@ -237,12 +245,53 @@ test("restarts asked for in the admin are not counted as crashes", async () => {
   expect(version()).toBe("1.1.0")
   // The same restart explains one start only: crashes after it still count.
   await start(fake.api, { now: t0 + 12 * minute })
+  await start(fake.api, { now: t0 + 12 * minute + 10_000 })
   expect(version()).toBe("1.1.0")
-  const lines = await start(fake.api, { now: t0 + 12 * minute + 10_000 })
+  const lines = await start(fake.api, { now: t0 + 12 * minute + 20_000 })
   await fake.close()
-  expect(lines.join("\n")).toContain("started 3 times within 15 minutes")
+  expect(lines.join("\n")).toContain("started 3 times in quick succession within 15 minutes")
   expect(version()).toBe("1.0.0")
   expect(state().failed).toEqual([])
+})
+
+test("a release that keeps crashing is marked failed at its third rollback, not installed again for ever", async () => {
+  makeRoot({ withState: true })
+  const fake = await github("v1.1.0")
+  const t0 = Date.now()
+  for (const [round, at] of [
+    [1, t0],
+    [2, t0 + 6 * hour + 15 * minute],
+    [3, t0 + 12 * hour + 30 * minute],
+  ]) {
+    expect((await start(fake.api, { now: at })).at(-1), `round ${round}`).toBe("[update] installed v1.1.0")
+    await start(fake.api, { now: at + 20_000 })
+    const back = await start(fake.api, { now: at + 40_000 })
+    expect(back.join("\n")).toContain("started 3 times in quick succession")
+    expect(version()).toBe("1.0.0")
+    expect(state().held["v1.1.0"]?.tries).toBe(round < 3 ? round : undefined)
+  }
+  expect(state().failed).toEqual(["v1.1.0"])
+  const later = await start(fake.api, { now: t0 + 30 * hour })
+  await fake.close()
+  expect(later.at(-1)).toContain("v1.1.0 failed before and is skipped")
+  expect(version()).toBe("1.0.0")
+})
+
+test("restarts minutes apart within the 15 minutes are not a crash loop", async () => {
+  makeRoot({ withState: true })
+  const t0 = Date.now()
+  // Held from an earlier rollback whose wait is over.
+  write(join(root, ".update", "state.json"), JSON.stringify({ ...state(), held: { "v1.1.0": { until: t0 - minute, tries: 1 } } }))
+  const fake = await github("v1.1.0")
+  await start(fake.api, { now: t0 })
+  // Restarts from the panel, and one crash soon after the last of them.
+  for (const at of [10 * minute, 14 * minute, 14 * minute + 20_000]) await start(fake.api, { now: t0 + at })
+  expect(version()).toBe("1.1.0")
+  expect(state().held).toMatchObject({ "v1.1.0": { tries: 1 } })
+  await start(fake.api, { now: t0 + 16 * minute })
+  await fake.close()
+  expect(version()).toBe("1.1.0")
+  expect(state()).toMatchObject({ swap: null, held: {}, failed: [] })
 })
 
 test("restarts after the 15 minutes leave the new version alone and drop what was kept to go back", async () => {
@@ -265,12 +314,16 @@ test("a failed build puts the old version back, node_modules and .next included,
   makeRoot({ withState: true })
   const before = snapshot()
   const fake = await github("v1.1.0")
-  const lines = await start(fake.api, { env: npmEnv({ UPDATE_TEST_FAIL: "1.1.0", UPDATE_TEST_SAY: `printed ${secret} and \u009b2K` }) })
+  // A panel variable reaches npm; a build that prints it must not put it in the console.
+  const panelSecret = "panel-secret-value-0123456789"
+  const env = npmEnv({ UPDATE_TEST_FAIL: "1.1.0", UPDATE_TEST_SAY: `printed ${secret} and ${panelSecret} and \u009b2K`, PANEL_API_KEY: panelSecret })
+  const lines = await start(fake.api, { env })
   await fake.close()
   const text = lines.join("\n")
   expect(text).toContain("the build failed on purpose")
-  // npm's output is indented under the line it belongs to, without controls, and without .env values.
-  expect(text).toContain("printed [hidden] and")
+  // npm's output is indented under the line it belongs to, without controls, and without .env or panel secrets.
+  expect(text).toContain("printed [hidden] and [hidden] and")
+  expect(text + read(".update/state.json")).not.toContain(panelSecret)
   expect(text).not.toMatch(unsafe)
   expect(lines.every((line) => line.split("\n").slice(1).every((more) => more.startsWith("  ")))).toBe(true)
   expect(lines.at(-1)).toBe("[update] v1.1.0 did not install, v1.0.0 is back")
@@ -487,6 +540,66 @@ test("going back that keeps failing is tried at every start, updates wait, and n
   expect(state()).toMatchObject({ phase: "idle", installed: { tag: "v1.0.0" }, held: { "v1.1.0": { tries: 1 } }, attention: null })
 })
 
+test("a failed build whose going back fails too keeps what going back needs, and the next start finishes it without npm", async () => {
+  makeRoot({ withState: true })
+  const before = snapshot()
+  const fake = await github("v1.1.0")
+  const first = await start(fake.api, { env: npmEnv({ UPDATE_TEST_FAIL: "1.1.0", UPDATE_TEST_BLOCK: "app/old-only.txt" }) })
+  await fake.close()
+  const text = first.join("\n")
+  expect(text).toContain("going back did not work")
+  // No build at the end of that start over a half restored folder.
+  expect(text).not.toMatch(/first start of|needs its packages and build again/)
+  expect(state()).toMatchObject({ phase: "restoring", failed: ["v1.1.0"], swap: { to: "v1.1.0" } })
+  expect(state().attention).toContain("Going back to v1.0.0 did not work")
+  expect(read(".update/previous-.next/BUILD_ID")).toBe("1.0.0")
+  expect(readdirSync(join(root, ".update", "previous-node_modules")).toSorted()).toEqual(["dev-pkg", "stray"])
+  // Once the cause is gone, the next start puts 1.0.0 back whole, with GitHub and the registry unreachable.
+  rmSync(join(root, "app", "old-only.txt"), { recursive: true })
+  const next = await start(down, { env: npmEnv({ npm_config_registry: `${down}/` }) })
+  expect(next.join("\n")).toContain("put the files of v1.0.0 back")
+  expect(next.join("\n")).not.toMatch(/installed the packages|clean install/)
+  expect(snapshot()).toEqual(before)
+  expect(leftovers()).toEqual([])
+  expect(read(".next/BUILD_ID")).toBe("1.0.0")
+  expect(modules()).toEqual(["dev-pkg", "stray"])
+  expect(state()).toMatchObject({ phase: "idle", installed: { tag: "v1.0.0" }, failed: ["v1.1.0"], swap: null, attention: null })
+})
+
+test("a lock naming a live process that did not write it is taken over, and of two starts that find a stale lock one gives way", () => {
+  root = mkdtempSync(join(tmpdir(), "update-run-"))
+  const lock = join(root, "lock")
+  const other = process.ppid
+  // What this test makes the other process's start time look like.
+  const startedAt = (time: string, then?: () => void) => (pid: number) => {
+    if (pid !== other) return null
+    then?.()
+    return time
+  }
+  // The same pid, started at another time than the lock records: a new process that was given it.
+  write(lock, `${other} 111 0`)
+  expect(takeLock(lock, startedAt("222"))).toMatch(new RegExp(`^${process.pid} - \\d+$`))
+  // Started when the lock records: the start that wrote it, still running.
+  write(lock, `${other} 222 0`)
+  expect(takeLock(lock, startedAt("222"))).toBeNull()
+  // Another start takes the stale lock over just after this one read it: this one gives that lock back and leaves it alone.
+  write(lock, `${other} 111 0`)
+  const theirs = `${other} 333 1`
+  expect(takeLock(lock, startedAt("222", () => writeFileSync(lock, theirs)))).toBeNull()
+  expect(read("lock")).toBe(theirs)
+  expect(readdirSync(root)).toEqual(["lock"])
+})
+
+test("on Linux the start time comes from /proc, and a start takes over a lock naming a reused pid", async () => {
+  test.skip(!existsSync("/proc/self/stat"), "start times are read from Linux's /proc")
+  expect(processStart(process.pid)).toMatch(/^\d+$/)
+  makeRoot({ withState: true })
+  write(join(root, ".update", "lock"), `${process.ppid} 1 0`)
+  const lines = await start(down)
+  expect(lines.join("\n")).not.toContain("another start is updating")
+  expect(existsSync(join(root, ".update", "lock"))).toBe(false)
+})
+
 test("a second start while one runs leaves the site alone; a lock left by a dead or old start is taken over", async () => {
   makeRoot({ withState: true })
   const lock = join(root, ".update", "lock")
@@ -538,6 +651,73 @@ test("a damaged updater still lets the site start", () => {
   const child = spawnSync(process.execPath, [join(root, "scripts", "update.mjs")], { env: cleanEnv(), encoding: "utf8" })
   expect(child.status).toBe(0)
   expect(child.stdout).toMatch(/^\[update\] stopped: /)
+})
+
+test("a kill at any step of writing a release, the updater's own files included, leaves a start that puts the old release back", () => {
+  // The updater as it is, and a next release whose github.mjs needs a name only its own tag.mjs has.
+  const updater: Files = Object.fromEntries(
+    ["scripts/update.mjs", ...readdirSync(join("scripts", "update")).map((name) => `scripts/update/${name}`)].map((path) => [path, readFileSync(path, "utf8")]),
+  )
+  const nextUpdater: Files = {
+    ...updater,
+    "scripts/update/tag.mjs": `${updater["scripts/update/tag.mjs"]}\nexport const addedLater = 1\n`,
+    "scripts/update/github.mjs": `import { addedLater } from "./tag.mjs"\n${updater["scripts/update/github.mjs"]}`,
+  }
+  const old = { ...oldFiles(), ...updater }
+  const next = { ...newFiles(), ...nextUpdater }
+  // The start must not reach GitHub: fetch fails at once, and a dead proxy on 127.0.0.1 backs that up.
+  const noNetwork = 'data:text/javascript,globalThis.fetch = () => Promise.reject(new Error("no network in this test"))'
+  const env = { ...cleanEnv(), HTTPS_PROXY: down, HTTP_PROXY: down, NODE_USE_ENV_PROXY: "1", npm_config_registry: `${down}/`, npm_config_offline: "true" }
+  const realRename = fs.renameSync
+  // The updater imports renameSync by name; this swaps what that name points at.
+  const setRename = (rename: typeof realRename) => {
+    Object.assign(fs, { renameSync: rename })
+    syncBuiltinESMExports()
+  }
+  let fellBack = 0
+  let step = 1
+  for (; ; step++) {
+    root = mkdtempSync(join(tmpdir(), "update-run-"))
+    for (const [path, content] of Object.entries(old)) write(join(root, path), content)
+    write(join(root, "node_modules", "dev-pkg", "package.json"), "{}")
+    write(join(root, ".next", "BUILD_ID"), "1.0.0")
+    const from = { tag: "v1.0.0", commit: null, files: Object.keys(old) }
+    write(join(root, ".update", "state.json"), JSON.stringify({ installed: from, phase: "idle", swap: null, starts: [], failed: [] }))
+    const before = snapshot()
+    // What run() does up to the build: the release in incoming, the old files saved, the state "swapping", then the files written.
+    const incoming = join(root, ".update", "incoming")
+    for (const [path, content] of Object.entries(next)) write(join(incoming, path), content)
+    const keep = keeper(root)
+    const newList = filesIn(incoming)
+    const added = backUp(root, from.files, newList, keep)
+    write(join(root, ".update", "state.json"), JSON.stringify({ installed: from, phase: "swapping", swap: { from, to: "v1.1.0", added }, starts: [], failed: [] }))
+    // The kill: the step-th rename, which puts one file in place, never happens, nor anything after it.
+    let renames = 0
+    setRename((...args) => {
+      if (++renames === step) throw new Error("killed")
+      return realRename(...args)
+    })
+    let killed = false
+    try {
+      writeRelease(root, incoming, from.files, newList, keep)
+    } catch {
+      killed = true
+    } finally {
+      setRename(realRename)
+    }
+    if (!killed) break
+    const child = spawnSync(process.execPath, ["--import", noNetwork, join(root, "scripts", "update.mjs")], { env, encoding: "utf8" })
+    expect(child.status, `step ${step}: ${child.stderr}`).toBe(0)
+    expect(child.stdout, `step ${step}`).toContain("put the files of v1.0.0 back")
+    expect(child.stdout, `step ${step}`).not.toContain("stopped")
+    expect(snapshot(), `step ${step}`).toEqual(before)
+    expect(state(), `step ${step}`).toMatchObject({ phase: "idle", installed: { tag: "v1.0.0" } })
+    if (child.stdout.includes("the updater does not load")) fellBack++
+    rmSync(root, { recursive: true, force: true })
+  }
+  // Every file of the release was a kill point, and at least one left an updater that only the saved copy could replace.
+  expect(step).toBe(Object.keys(next).filter((path) => !keeper(root)(path)).length + 1)
+  expect(fellBack).toBeGreaterThan(0)
 })
 
 test("GitHub down still lets the site start, and a first start makes the clean install", async () => {

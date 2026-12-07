@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { backUp, keeper, putBack, restore, setAside, writeRelease } from "../../../scripts/update/install.mjs"
+import { backUp, keeper, plainPath, putBack, restore, setAside, writeRelease } from "../../../scripts/update/install.mjs"
 
 let base = ""
 let root = ""
@@ -74,6 +74,27 @@ test("restore skips links in .update/previous and removes copies a kill left beh
   expect(existsSync(join(root, "app/new.txt"))).toBe(false)
   expect(existsSync(join(root, "app/leak.txt"))).toBe(false)
   expect(leftovers()).toEqual([])
+})
+
+test("paths Windows would read as another file (short names, a trailing dot or space) are refused before anything changes", () => {
+  write(join(root, ".env"), "SECRET=kept")
+  write(join(root, ".update/state.json"), "{}")
+  for (const path of ["ENV~1", "ENV~1.LOC", "UPDATE~1/x", "NODE_M~1/x", "NEXT~1/x", "app./x", "app /x", "page.txt.", "page.txt "]) {
+    expect(plainPath(path), path).toBe(false)
+    expect(() => backUp(root, ["app/page.txt"], [path], keeper(root)), path).toThrow("is not a plain path")
+  }
+  expect(plainPath("notes~draft.txt")).toBe(true)
+  expect(read(".env")).toBe("SECRET=kept")
+  expect(read(".update/state.json")).toBe("{}")
+  expect(readdirSync(root).toSorted()).toEqual([".env", ".update"])
+})
+
+test("restore refuses a .update/previous that is a link, and copies nothing from where it points", () => {
+  write(join(base, "outside/app/from-outside.txt"), "from outside")
+  mkdirSync(join(root, ".update"))
+  symlinkSync(join(base, "outside"), join(root, ".update/previous"), "junction")
+  expect(() => restore(root, [], keeper(root))).toThrow(".update/previous is not a plain folder")
+  expect(existsSync(join(root, "app"))).toBe(false)
 })
 
 test("node_modules and .next go aside for a build and come back after a failed one, even after a kill halfway", () => {
