@@ -110,7 +110,7 @@ test.describe("updater state", () => {
       const until = started + 3600_000
       writeFileSync(
         join(dir, "state.json"),
-        JSON.stringify({ held: { "v2.2.0": { until, tries: 1 }, "v2.1.9": { until: started - 1, tries: 2 } }, attention: "The clean install of v2.1.1 failed\u009b2K‮3 times." }),
+        JSON.stringify({ held: { "v2.2.0": { until, tries: 1 }, "v2.1.9": { until: started - 1, tries: 2 } }, attention: "The clean install of v2.1.1 failed\u009b2K\u202e3 times." }),
       )
       expect(readUpdateState(dir, started, started)).toMatchObject({ held: [{ tag: "v2.2.0", until: new Date(until).toISOString() }], attention: "The clean install of v2.1.1 failed 2K 3 times." })
       write("2026-12-06T09:00:00.000Z")
@@ -202,7 +202,11 @@ test.describe("restart route", () => {
     const before = process.env.ADMIN_TOTP_SECRET
     process.env.ADMIN_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
     // Another unit test may have used a later step in this process; codes only ever move forward.
-    ;(globalThis as unknown as Record<symbol, { lastStep: number }>)[Symbol.for("rejectos.admin.sessions")].lastStep = 0
+    // The state is made on first use, so make it here when this test runs first.
+    const key = Symbol.for("rejectos.admin.sessions")
+    const g = globalThis as unknown as Record<symbol, { sessions: Map<string, number>; lastStep: number; attempts: unknown[] }>
+    g[key] ??= { sessions: new Map(), lastStep: 0, attempts: [] }
+    g[key].lastStep = 0
     try {
       expect((await t.POST(restartRequest({ password: PASSWORD }, "192.0.2.152"))).status).toBe(403)
       expect((await t.POST(restartRequest({ code: "000000x" }, "192.0.2.152"))).status).toBe(403)

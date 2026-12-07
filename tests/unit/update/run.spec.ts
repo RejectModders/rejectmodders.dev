@@ -22,7 +22,7 @@ const minute = 60_000
 const hour = 60 * minute
 const down = "http://127.0.0.1:9"
 // Characters a terminal or an editor could take as commands or reordering.
-const unsafe = /[\u0080-\u009f​-‏‪-‮⁦-⁩]/
+const unsafe = /[\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/
 let registry: Awaited<ReturnType<typeof fakeRegistry>>
 let root = ""
 
@@ -426,7 +426,7 @@ test("a release the checks refuse leaves the site folder as it was", async () =>
 
 test("text from GitHub cannot put terminal controls or bidi overrides in the log or the state", async () => {
   makeRoot({ withState: true })
-  const spoof = "\u009b2K\u009b1G[update] installed v9.9.9 ‮exe.txt"
+  const spoof = "\u009b2K\u009b1G[update] installed v9.9.9 \u202eexe.txt"
   const named = await github(`v9.9.9${spoof}`)
   const first = await start(named.api)
   await named.close()
