@@ -7,7 +7,7 @@
 // disk a piece at a time, so a large one costs no more memory than a small one.
 // Taken from the WSLATL kit's updater, with this site's limits.
 import { mkdir, open, utimes } from "node:fs/promises"
-import { dirname, isAbsolute, relative, resolve } from "node:path"
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { createGunzip } from "node:zlib"
@@ -196,8 +196,11 @@ function placeOf(dir, name, seen) {
  * @param {AsyncIterator<Buffer>} source what gunzip gives
  * @param {string} dir
  * @param {Readonly<TarLimits>} limits
+ * @returns {Promise<Map<string, boolean>>} whether each file written is executable, by its path in dir
  */
 async function unpackEntries(source, dir, limits) {
+  /** @type {Map<string, boolean>} */
+  const executable = new Map()
   const reader = new ByteReader(source)
   const seen = { top: /** @type {string | null} */ (null) }
   let entries = 0
@@ -256,7 +259,10 @@ async function unpackEntries(source, dir, limits) {
     if (unpacked > limits.unpackedBytes) throw new Error(`The download unpacks to more than ${limits.unpackedBytes / megabyte} MB.`)
     await mkdir(dirname(target), { recursive: true })
     const mode = octal(header, 100, 8)
-    const handle = await open(/* turbopackIgnore: true */ target, "w", Number.isNaN(mode) || !(mode & 0o111) ? 0o644 : 0o755)
+    const runs = !Number.isNaN(mode) && (mode & 0o111) !== 0
+    // Kept here, since a Windows disk does not keep the bit; the tree check needs it.
+    executable.set(relative(resolve(dir), target).split(sep).join("/"), runs)
+    const handle = await open(/* turbopackIgnore: true */ target, "w", runs ? 0o755 : 0o644)
     try {
       for (let left = size; left > 0; ) {
         const piece = await reader.take(Math.min(left, pieceBytes))
@@ -280,6 +286,7 @@ async function unpackEntries(source, dir, limits) {
     trailing += next.value.length
     if (trailing > limits.trailingBytes) throw new Error("The download goes on long after its archive ends.")
   }
+  return executable
 }
 
 /**
@@ -288,6 +295,7 @@ async function unpackEntries(source, dir, limits) {
  * @param {import("node:stream").Readable} source the compressed bytes
  * @param {string} dir
  * @param {Readonly<TarLimits>} [limits]
+ * @returns {Promise<Map<string, boolean>>} whether each file is executable, by its path
  */
 export async function unpackTarball(source, dir, limits = tarLimits) {
   let received = 0
@@ -299,12 +307,15 @@ export async function unpackTarball(source, dir, limits = tarLimits) {
   })
   const gunzip = createGunzip()
   const flowing = pipeline(source, counted, gunzip)
+  /** @type {Map<string, boolean>} */
+  let executable
   try {
-    await unpackEntries(gunzip[Symbol.asyncIterator](), dir, limits)
+    executable = await unpackEntries(gunzip[Symbol.asyncIterator](), dir, limits)
   } catch (error) {
     gunzip.destroy()
     await flowing.catch(() => {})
     throw error
   }
   await flowing
+  return executable
 }

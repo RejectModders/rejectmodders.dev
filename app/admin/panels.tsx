@@ -168,7 +168,7 @@ function releaseText(release: ReleaseCheck | null) {
     case "current":
       return `${release.tag}, not newer than the version running.`
     case "failed":
-      return `${release.tag}, which failed to install before and is skipped.`
+      return `${release.tag}, which failed or was rolled back before and is skipped for now.`
     case "passes":
       return `${release.tag} passes the checks. A restart installs it if the download, the file check and npm audit pass too.`
     case "refused":
@@ -211,7 +211,14 @@ function Update({ csrf, info, totp }: { csrf: string; info: UpdateInfo; totp: bo
         <dd>{info.lastCheck ? <><time dateTime={info.lastCheck.at}>{info.lastCheck.at.slice(0, 16).replace("T", " ")} UTC</time>: {info.lastCheck.result}</> : "No record"}</dd>
         <dt>Failed releases</dt>
         <dd>{info.failed.join(", ") || "None"}</dd>
+        {info.held.length > 0 && (
+          <>
+            <dt>Rolled back, tried again later</dt>
+            <dd>{info.held.map((hold) => `${hold.tag} after ${hold.until.slice(0, 16).replace("T", " ")} UTC`).join(", ")}</dd>
+          </>
+        )}
       </dl>
+      {info.attention && <p className="admin-warn">Needs attention: {info.attention}</p>}
       <p className="muted">The check here asks GitHub for the version, the tag signature against the release key and whether the commit is on main, at most every ten minutes. It downloads nothing. The download, the file check and npm audit run at the restart.</p>
       {!info.started && <p className="admin-warn">This start did not go through the updater (no recent record in .update/state.json), so the button would only restart the site. Change the startup line first, as docs/deployment.md says.</p>}
       <button ref={opener} type="button" className="btn" aria-expanded={open} aria-controls="restart-confirm" onClick={() => (open ? close() : setOpen(true))}>

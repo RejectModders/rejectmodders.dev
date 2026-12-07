@@ -31,10 +31,13 @@ async function refused(entries: Entry[]) {
   return error!.message
 }
 
-test("unpacks plain files with the top folder dropped", async () => {
-  await unpack(archive([...start, { name: `${top}/app/page.tsx`, content: "export default 1\n" }]))
+test("unpacks plain files with the top folder dropped, and says which are executable", async () => {
+  const executable = await unpack(
+    archive([...start, { name: `${top}/app/page.tsx`, content: "export default 1\n" }, { name: `${top}/bin/run.sh`, content: "#!/bin/sh\n", mode: 0o775 }]),
+  )
   expect(readFileSync(join(dest, "app", "page.tsx"), "utf8")).toBe("export default 1\n")
   expect(existsSync(join(dest, top))).toBe(false)
+  expect(Object.fromEntries(executable)).toEqual({ "package.json": false, "app/page.tsx": false, "bin/run.sh": true })
 })
 
 test("a path with a way out, or an absolute one, is refused", async () => {

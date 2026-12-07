@@ -1,19 +1,21 @@
 // The updater's side of GitHub's public API: the latest release, its signed
 // tag, whether its commit is on main, the commit's files and its tarball.
 //
-// The tarball and the commit's tree come by different routes (the download
-// server and the API), and every unpacked file has to be one the tree lists,
-// with the same contents, and every listed file has to be there. So an archive
+// The files of a release are trusted only through the signed tag: its text
+// names the git tree of the commit, and the git tree of the unpacked tarball,
+// worked out here from the bytes and modes, must be that one. So an archive
 // changed on the way, or with a file added (an .npmrc pointing npm elsewhere,
-// say) or left out, is refused. The token, when there is one, goes only to the
-// API address; fetch drops it when GitHub sends the download on elsewhere.
+// say) or left out, is refused, whatever GitHub's API says. The token, when
+// there is one, goes only to the API address; fetch drops it when GitHub sends
+// the download on elsewhere. Answers from the API are read up to a size limit.
 import { closeSync, constants, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync } from "node:fs"
 import { join } from "node:path"
 import { Readable } from "node:stream"
-import { gitObjectSha, signedCommit } from "./tag.mjs"
+import { gitObjectSha, printable, signedCommit, treeId } from "./tag.mjs"
 import { tarLimits, unpackTarball } from "./tarball.mjs"
 
 const sha40 = /^[0-9a-f]{40}$/
+const megabyte = 1024 * 1024
 
 /** Where releases come from, for the start and for the admin's check. */
 export const releaseSource = { api: "https://api.github.com", repo: "RejectModders/rejectmodders.dev" }
@@ -49,36 +51,41 @@ function contentOf(path) {
   }
 }
 
-/** @typedef {{ path: string, type: string, sha: string }} TreeEntry */
+/** @typedef {{ path: string, type: string, sha: string, mode: string }} TreeEntry */
 
 /**
- * How the files in dir differ from a commit's tree as GitHub lists it: one
- * line per file, none when they match.
+ * The git tree id of the files in dir, with executable those executable says.
  * @param {string} dir
- * @param {TreeEntry[]} entries
- * @returns {string[]}
+ * @param {Map<string, boolean>} executable
  */
-export function treeDifferences(dir, entries) {
-  const blobs = entries.filter((entry) => entry?.type === "blob" && typeof entry.path === "string" && typeof entry.sha === "string")
-  const listed = new Map(blobs.map((entry) => [entry.path, entry.sha]))
-  /** @type {string[]} */
-  const problems = []
-  const seen = new Set()
-  for (const path of filesIn(dir)) {
-    const sha = listed.get(path)
-    if (!sha) {
-      problems.push(`${path} is not in the commit`)
-      continue
-    }
-    seen.add(path)
-    if (gitObjectSha("blob", contentOf(join(dir, ...path.split("/")))) !== sha) problems.push(`${path} differs from the commit`)
-  }
-  for (const path of listed.keys()) if (!seen.has(path)) problems.push(`${path} is missing`)
-  return problems
+export function treeOfFolder(dir, executable) {
+  return treeId(filesIn(dir).map((path) => ({ path, mode: executable.get(path) ? "100755" : "100644", sha: gitObjectSha("blob", contentOf(join(dir, ...path.split("/")))) })))
 }
 
-/** Text from GitHub for the log: one line, no control characters, not too long. @param {unknown} value */
-const plain = (value) => String(value ?? "").replaceAll(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 100)
+/** Text from GitHub for the log: one line, no control, format or bidi characters, not too long. @param {unknown} value */
+const plain = (value) => printable(value).slice(0, 100)
+
+/**
+ * The JSON of an answer, read up to max bytes, so a huge or endless answer
+ * cannot use up the memory.
+ * @param {Response} response
+ * @param {number} max
+ */
+async function readJson(response, max) {
+  if (Number(response.headers.get("content-length")) > max) {
+    await response.body?.cancel()
+    throw new Error(`GitHub's answer is larger than ${max / megabyte} MB.`)
+  }
+  /** @type {Buffer[]} */
+  const chunks = []
+  let size = 0
+  for await (const chunk of /** @type {AsyncIterable<Uint8Array>} */ (response.body ?? [])) {
+    size += chunk.length
+    if (size > max) throw new Error(`GitHub's answer is larger than ${max / megabyte} MB.`)
+    chunks.push(Buffer.from(chunk))
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"))
+}
 
 /**
  * @param {{ api: string, repo: string, key: import("node:crypto").KeyObject, token?: string, signal?: AbortSignal, limits?: import("./tarball.mjs").TarLimits }} options
@@ -99,14 +106,14 @@ export function gitHub({ api, repo, token, signal, key, limits = tarLimits }) {
     return fetch(`${api}/repos/${repo}${path}`, { headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
   }
 
-  /** @param {string} path @param {number} [ms] */
-  async function json(path, ms) {
+  /** @param {string} path @param {number} [ms] @param {number} [max] */
+  async function json(path, ms, max = megabyte) {
     const response = await get(path, ms)
     if (!response.ok) {
       await response.body?.cancel()
       throw new Error(`GitHub answered ${response.status} for ${path.split("?")[0]}.`)
     }
-    return response.json()
+    return readJson(response, max)
   }
 
   /** The latest release's tag, or null when there is none. */
@@ -120,15 +127,17 @@ export function gitHub({ api, repo, token, signal, key, limits = tarLimits }) {
       await response.body?.cancel()
       throw new Error(`GitHub answered ${response.status} for the latest release.`)
     }
-    return plain((await response.json())?.tag_name)
+    return plain((await readJson(response, megabyte))?.tag_name)
   }
 
   /**
-   * The commit of tag, once its tag is proven: asked for by its exact ref,
-   * refs/tags/<tag>, so no branch of the same name can answer; an annotated
-   * tag, not a lightweight one; GitHub calls it verified; and the signature
-   * holds against the pinned key here.
+   * The commit and tree of tag, once its tag is proven: asked for by its exact
+   * ref, refs/tags/<tag>, so no branch of the same name can answer; an
+   * annotated tag, not a lightweight one; GitHub calls it verified; the
+   * signature holds against the pinned key here; and the signed text names the
+   * commit's tree.
    * @param {string} tag
+   * @returns {Promise<{ commit: string, tree: string }>}
    */
   async function signedTag(tag) {
     const ref = await json(`/git/ref/tags/${encodeURIComponent(tag)}`)
@@ -139,7 +148,9 @@ export function gitHub({ api, repo, token, signal, key, limits = tarLimits }) {
     const object = await json(`/git/tags/${refSha}`)
     if (object?.sha !== refSha) throw new Error(`GitHub gave another tag object for ${tag}.`)
     if (object?.verification?.verified !== true) throw new Error(`GitHub does not call the signature of ${tag} verified (${plain(object?.verification?.reason)}).`)
-    return signedCommit({ tag, refSha, payload: object.verification.payload, signature: object.verification.signature, key })
+    const { commit, tree } = signedCommit({ tag, refSha, payload: object.verification.payload, signature: object.verification.signature, key })
+    if (!tree) throw new Error(`The signed text of ${tag} names no tree (one line "tree <id>"), so its files cannot be checked.`)
+    return { commit, tree }
   }
 
   /**
@@ -162,28 +173,30 @@ export function gitHub({ api, repo, token, signal, key, limits = tarLimits }) {
   }
 
   /**
-   * GitHub's list of a commit's files, with the git hash of each.
-   * @param {string} commit
+   * GitHub's list of the files in a signed tree, once the tree id built from
+   * the list is that one.
+   * @param {string} tree
    * @returns {Promise<TreeEntry[]>}
    */
-  async function tree(commit) {
-    const record = await json(`/git/commits/${commit}`)
-    const treeSha = String(record?.tree?.sha ?? "")
-    if (record?.sha !== commit || !sha40.test(treeSha)) throw new Error(`GitHub's record of commit ${commit.slice(0, 7)} names another commit.`)
-    const listing = await json(`/git/trees/${treeSha}?recursive=1`, 60_000)
+  async function files(tree) {
+    const listing = await json(`/git/trees/${tree}?recursive=1`, 60_000, 20 * megabyte)
     // A tree too big for one answer comes back cut short, and then not every file could be checked.
-    if (listing?.truncated !== false || !Array.isArray(listing.tree)) throw new Error(`GitHub listed only part of commit ${commit.slice(0, 7)}.`)
-    return listing.tree
+    if (listing?.truncated !== false || !Array.isArray(listing.tree)) throw new Error(`GitHub listed only part of tree ${tree.slice(0, 7)}.`)
+    /** @type {TreeEntry[]} */
+    const entries = listing.tree.filter((/** @type {TreeEntry} */ entry) => entry?.type !== "tree")
+    const good = entries.every((entry) => typeof entry?.path === "string" && /^(100644|100755|120000|160000)$/.test(entry.mode) && sha40.test(entry.sha))
+    if (!good || treeId(entries) !== tree) throw new Error(`GitHub's list of tree ${tree.slice(0, 7)} is not that tree.`)
+    return entries
   }
 
   /**
    * The commit's files into dest, an empty folder: the tarball unpacked here,
-   * then every file checked against entries, the commit's tree.
+   * then its git tree worked out and checked against the signed one.
    * @param {string} commit
    * @param {string} dest
-   * @param {TreeEntry[]} entries
+   * @param {string} tree the tree id the signed tag names
    */
-  async function download(commit, dest, entries) {
+  async function download(commit, dest, tree) {
     const response = await get(`/tarball/${commit}`, 300_000)
     if (!response.ok || !response.body) {
       await response.body?.cancel()
@@ -194,13 +207,9 @@ export function gitHub({ api, repo, token, signal, key, limits = tarLimits }) {
       throw new Error(`The download is larger than ${limits.downloadBytes / 1024 / 1024} MB.`)
     }
     mkdirSync(dest, { recursive: true })
-    await unpackTarball(Readable.fromWeb(/** @type {import("node:stream/web").ReadableStream} */ (response.body)), dest, limits)
-    const differences = treeDifferences(dest, entries)
-    if (differences.length > 0) {
-      const more = differences.length > 5 ? `, and ${differences.length - 5} more` : ""
-      throw new Error(`The download does not match commit ${commit.slice(0, 7)}: ${differences.slice(0, 5).map(plain).join("; ")}${more}.`)
-    }
+    const executable = await unpackTarball(Readable.fromWeb(/** @type {import("node:stream/web").ReadableStream} */ (response.body)), dest, limits)
+    if (treeOfFolder(dest, executable) !== tree) throw new Error(`The download of commit ${commit.slice(0, 7)} is not the tree its signed tag names, so nothing was installed.`)
   }
 
-  return { latest, signedTag, onMain, tree, download }
+  return { latest, signedTag, onMain, files, download }
 }

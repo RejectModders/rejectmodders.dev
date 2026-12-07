@@ -33,12 +33,12 @@ export type ReleaseCheck =
 type Checker = Pick<ReturnType<typeof gitHub>, "latest" | "signedTag" | "onMain">
 
 // fetch failing, a timeout or bad JSON are not GitHub's word on the release, and neither is an error status.
-const offline = (error: unknown) => !(error instanceof Error) || error.name !== "Error" || error.message.startsWith("GitHub answered")
+const offline = (error: unknown) => !(error instanceof Error) || error.name !== "Error" || /^GitHub('s)? answer/.test(error.message)
 
 /**
  * What the start would make of GitHub's latest release, up to the download:
- * a vX.Y.Z tag, newer than running, not failed before, signed with the
- * release key and on main.
+ * a vX.Y.Z tag, newer than running, not failed or held, signed with the
+ * release key with a tree line, and on main.
  */
 export async function checkRelease(gh: Checker, running: string, failed: string[]): Promise<ReleaseCheck> {
   let tag: string | null
@@ -52,7 +52,7 @@ export async function checkRelease(gh: Checker, running: string, failed: string[
   if (!isNewer(tag, running)) return { state: "current", tag }
   if (failed.includes(tag)) return { state: "failed", tag }
   try {
-    await gh.onMain(tag, await gh.signedTag(tag))
+    await gh.onMain(tag, (await gh.signedTag(tag)).commit)
     return { state: "passes", tag }
   } catch (error) {
     return offline(error) ? { state: "unknown" } : { state: "refused", tag, reason: (error as Error).message.slice(0, 300) }
@@ -75,10 +75,10 @@ export function within<T>(promise: Promise<T>, ms: number, late: T): Promise<T> 
 }
 
 const token = () => process.env.GITHUB_TOKEN || undefined
-/** Text from the state file or GitHub for the page: never the token, never long. */
+/** Text from the state file or GitHub for the page: never the token, no control or bidi characters, never long. */
 const shown = (value: unknown, max = 300) => {
   const secret = token()
-  const text = String(value ?? "").slice(0, max)
+  const text = String(value ?? "").replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").slice(0, max)
   return secret ? text.replaceAll(secret, "[token]") : text
 }
 
@@ -88,6 +88,10 @@ export interface UpdateState {
   installed: string | null
   lastCheck: { at: string; result: string } | null
   failed: string[]
+  /** Releases rolled back for a cause that may pass, and when they are tried again. */
+  held: { tag: string; until: string }[]
+  /** What the last start could not do by itself. */
+  attention: string | null
 }
 
 /**
@@ -95,8 +99,8 @@ export interface UpdateState {
  * before the site starts (a clean install can follow, up to about 35 minutes),
  * so a check older than an hour before this process began was some other start.
  */
-export function readUpdateState(dir = updateDir(), startedAt = Date.now() - process.uptime() * 1000): UpdateState {
-  let state: { installed?: { tag?: unknown }; lastCheck?: { at?: unknown; result?: unknown }; failed?: unknown } = {}
+export function readUpdateState(dir = updateDir(), startedAt = Date.now() - process.uptime() * 1000, now = Date.now()): UpdateState {
+  let state: { installed?: { tag?: unknown }; lastCheck?: { at?: unknown; result?: unknown }; failed?: unknown; held?: unknown; attention?: unknown } = {}
   try {
     state = JSON.parse(readFileSync(join(dir, "state.json"), "utf8")) ?? {}
   } catch {}
@@ -106,6 +110,11 @@ export function readUpdateState(dir = updateDir(), startedAt = Date.now() - proc
     installed: typeof state.installed?.tag === "string" ? shown(state.installed.tag, 40) : null,
     lastCheck: Number.isFinite(at) ? { at: new Date(at).toISOString(), result: shown(state.lastCheck?.result) } : null,
     failed: Array.isArray(state.failed) ? state.failed.slice(-10).map((tag) => shown(tag, 40)) : [],
+    held: Object.entries(state.held && typeof state.held === "object" ? state.held : {})
+      .filter(([, hold]) => Number.isFinite(hold?.until) && hold.until > now)
+      .slice(-10)
+      .map(([tag, hold]) => ({ tag: shown(tag, 40), until: new Date(hold.until).toISOString() })),
+    attention: state.attention ? shown(state.attention) : null,
   }
 }
 
@@ -116,7 +125,8 @@ function sharedCheck() {
   return (g[key] ??= cachedCheck(async () => {
     const key = readReleaseKey(join(/* turbopackIgnore: true */ root(), "scripts", "update", "release-key.pem"))
     const gh = gitHub({ ...releaseSource, token: token(), key, signal: AbortSignal.timeout(20_000) })
-    const result = await checkRelease(gh, `v${OS_VERSION}`, readUpdateState().failed)
+    const { failed, held } = readUpdateState()
+    const result = await checkRelease(gh, `v${OS_VERSION}`, [...failed, ...held.map((hold) => hold.tag)])
     return result.state === "refused" ? { ...result, reason: shown(result.reason) } : result
   }))
 }

@@ -4,7 +4,7 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto"
 import { createServer, type Server } from "node:http"
 import { gzipSync } from "node:zlib"
-import { gitObjectSha } from "../../../scripts/update/tag.mjs"
+import { gitObjectSha, treeId } from "../../../scripts/update/tag.mjs"
 
 export type Files = Record<string, string | Buffer>
 
@@ -13,11 +13,23 @@ export function throwawayKey() {
   return generateKeyPairSync("rsa", { modulusLength: 2048 })
 }
 
-/** An OpenPGP v4 RSA signature of text, armored as git stores it in a tag (RFC 4880, 5.2.3). */
-export function pgpSign(text: string, privateKey: KeyObject, { type = 0, hash = 8 } = {}) {
-  const created = Buffer.alloc(4)
-  created.writeUInt32BE(1_796_536_759)
-  const hashed = Buffer.concat([Buffer.from([5, 2]), created])
+/** One hashed subpacket: its length, type (0x80 marks it critical) and body. */
+export const subpacket = (type: number, body: Buffer) => Buffer.concat([Buffer.from([body.length + 1, type]), body])
+const seconds = (value: number) => {
+  const bytes = Buffer.alloc(4)
+  bytes.writeUInt32BE(value)
+  return bytes
+}
+/** A signature's expiry subpacket, in seconds after it was made. */
+export const expiry = (value: number) => subpacket(3, seconds(value))
+
+/**
+ * An OpenPGP v4 RSA signature of text, armored as git stores it in a tag (RFC
+ * 4880, 5.2.3). created is in seconds, null for none; extra goes in the hashed
+ * subpackets after the creation time.
+ */
+export function pgpSign(text: string, privateKey: KeyObject, { type = 0, hash = 8, created = 1_796_536_759 as number | null, extra = Buffer.alloc(0) } = {}) {
+  const hashed = Buffer.concat([created === null ? Buffer.alloc(0) : subpacket(2, seconds(created)), extra])
   const head = Buffer.concat([Buffer.from([4, type, 1, hash, 0, hashed.length]), hashed])
   const trailer = Buffer.alloc(6)
   trailer[0] = 4
@@ -38,6 +50,9 @@ export function pgpSign(text: string, privateKey: KeyObject, { type = 0, hash = 
 export const tagText = (tag: string, commit: string, message = tag) =>
   `object ${commit}\ntype commit\ntag ${tag}\ntagger Owner <owner@example.invalid> 1796536759 -0600\n\n${message}\n`
 
+/** The message of a release tag: its name, then the tree of its files, as docs/deployment.md has the owner make it. */
+export const releaseMessage = (tag: string, files: Files) => `${tag}\n\ntree ${treeId(treeOf(files))}`
+
 /** A made up commit id for a release. */
 export const commitOf = (tag: string) => createHash("sha1").update(`commit ${tag}`).digest("hex")
 
@@ -47,14 +62,14 @@ export const mainHead = "1234abcd".repeat(5)
 
 const octal = (value: number, length: number) => `${value.toString(8).padStart(length - 1, "0")}\0`
 
-export type Entry = { name: string; content?: string | Buffer; type?: string; linkname?: string }
+export type Entry = { name: string; content?: string | Buffer; type?: string; linkname?: string; mode?: number }
 
 /** One ustar entry with its header. */
-export function tarEntry({ name, content = "", type = "0", linkname = "" }: Entry) {
+export function tarEntry({ name, content = "", type = "0", linkname = "", mode = type === "5" ? 0o755 : 0o644 }: Entry) {
   const data = Buffer.from(content)
   const header = Buffer.alloc(512)
   header.write(name, 0, 100)
-  header.write(octal(type === "5" ? 0o755 : 0o644, 8), 100)
+  header.write(octal(mode, 8), 100)
   header.write(octal(0, 8), 108)
   header.write(octal(0, 8), 116)
   header.write(octal(data.length, 12), 124)
@@ -104,8 +119,9 @@ type Answer = { status: number; body?: unknown; headers?: Record<string, string>
 
 /**
  * GitHub's API for one repository, and the download server it sends tarballs
- * on to. Each release has an annotated tag signed by its signer, a commit on
- * main and a tree. answer() replaces the reply to one path.
+ * on to. Each release has an annotated tag signed by its signer whose message
+ * names the tree of its files, a commit on main and that tree's listing.
+ * answer() replaces the reply to one path.
  */
 export async function fakeGitHub(repo: string, releases: Release[], latest: string | null) {
   const seen: { path: string; authorization?: string }[] = []
@@ -134,15 +150,14 @@ export async function fakeGitHub(repo: string, releases: Release[], latest: stri
     if (path.startsWith(`${base}/compare/${mainHead}...`)) return reply({ status: 200, body: { status: "behind" } })
     for (const release of releases) {
       const commit = commitOf(release.tag)
-      const text = release.text ?? tagText(release.tag, commit)
+      const text = release.text ?? tagText(release.tag, commit, releaseMessage(release.tag, release.files))
       const signature = pgpSign(text, release.signer)
       const sha = gitObjectSha("tag", text + signature)
-      const treeSha = createHash("sha1").update(`tree ${commit}`).digest("hex")
+      const treeSha = treeId(treeOf(release.files))
       if (path === `${base}/git/ref/tags/${release.tag}`) return reply({ status: 200, body: { ref: `refs/tags/${release.tag}`, object: { type: "tag", sha } } })
       if (path === `${base}/git/tags/${sha}`) {
         return reply({ status: 200, body: { sha, tag: release.tag, verification: { verified: true, reason: "valid", payload: text, signature } } })
       }
-      if (path === `${base}/git/commits/${commit}`) return reply({ status: 200, body: { sha: commit, tree: { sha: treeSha } } })
       if (path === `${base}/git/trees/${treeSha}?recursive=1`) return reply({ status: 200, body: { sha: treeSha, truncated: false, tree: treeOf(release.files) } })
       if (path === `${base}/tarball/${commit}`) return reply({ status: 302, headers: { location: `${downloadsAt}/archive/${commit}` } })
     }
@@ -170,15 +185,18 @@ const integrity = (bytes: Buffer) => `sha512-${createHash("sha512").update(bytes
 /**
  * A registry with two packages, prod-pkg and dev-pkg, and the audit endpoint.
  * advisories is what the audit answers; set it to make a package vulnerable.
+ * With packagesDown the audit still answers but every package fails, as when
+ * the registry goes away between the audit and npm ci.
  */
 export async function fakeRegistry() {
   const tarballs: Record<string, Buffer> = { "prod-pkg": packageTarball("prod-pkg"), "dev-pkg": packageTarball("dev-pkg") }
-  const state = { advisories: {} as Record<string, unknown[]>, audits: 0 }
+  const state = { advisories: {} as Record<string, unknown[]>, audits: 0, packagesDown: false }
   const server = createServer((request, response) => {
     request.resume()
     request.on("end", () => {
       const url = request.url ?? ""
-      const file = /^\/([a-z-]+)\/-\/[a-z-]+-1\.0\.0\.tgz$/.exec(url)
+      if (state.packagesDown && !url.startsWith("/-/npm/v1/security/")) return void response.writeHead(503).end()
+      const file =/^\/([a-z-]+)\/-\/[a-z-]+-1\.0\.0\.tgz$/.exec(url)
       if (file && tarballs[file[1]]) return void response.end(tarballs[file[1]])
       if (url.startsWith("/-/npm/v1/security/advisories/bulk")) {
         state.audits++

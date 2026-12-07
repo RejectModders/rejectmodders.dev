@@ -1,15 +1,30 @@
 // The start itself, run by scripts/update.mjs: recover from an unfinished
 // update or a crash loop, check GitHub for a newer release and install it, and
-// on a first start make the same clean install. Every option is passed in, so
-// the tests can run it against a site folder, GitHub and npm of their own.
-import { mkdirSync, readFileSync, rmSync } from "node:fs"
+// build when the site needs it (a first start, a release put in by hand, or a
+// build that did not finish). Every option is passed in, so the tests can run
+// it against a site folder, GitHub and npm of their own.
+import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { filesIn, gitHub } from "./github.mjs"
-import { backUp, keeper, npm, plainPath, readState, restore, writeRelease, writeState } from "./install.mjs"
-import { isNewer, parseVersion } from "./tag.mjs"
+import { backUp, dropAside, keeper, npm, plainPath, putBack, readState, restore, setAside, sizeOf, writeRelease, writeState } from "./install.mjs"
+import { isNewer, parseVersion, printable } from "./tag.mjs"
 
-const crashWindow = 15 * 60_000
-const checkMs = 2 * 60_000
+const minute = 60_000
+const crashWindow = 15 * minute
+const checkMs = 2 * minute
+// A release rolled back for a cause that may pass (a crash loop, a kill, the
+// network) waits this long before another try, and is failed for good at the third.
+const holdMs = 6 * 60 * minute
+const tries = 3
+// Clean installs of one version tried in a row before the start gives up and asks for help.
+const builds = 3
+// A lock older than this was left by a start that died.
+const lockMs = 30 * minute
+// How long after the admin's restart a start counts as that restart.
+const plannedMs = 5 * minute
+
+/** Site folders a run in this process is working on. */
+const busy = new Set()
 
 /** An error in words, with its cause, since fetch only says "fetch failed". @param {unknown} error @returns {string} */
 const reason = (error) => {
@@ -18,14 +33,84 @@ const reason = (error) => {
   return cause ? `${error.message} (${cause.code ?? cause.message})` : error.message
 }
 
+/** @param {string} path */
+const freeBytes = (path) => {
+  const disk = statfsSync(path)
+  return disk.bavail * disk.bsize
+}
+
+/**
+ * Takes .update/lock for this process. A lock held by another live process
+ * younger than half an hour wins; one left by a dead process (or by this pid in
+ * an earlier life of the container) is taken over.
+ * @param {string} lock
+ */
+function takeLock(lock) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: "wx" })
+      return true
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== "EEXIST") throw error
+    }
+    let alive = false
+    try {
+      const pid = Number(readFileSync(lock, "utf8"))
+      if (Date.now() - statSync(lock).mtimeMs < lockMs && Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid) {
+        try {
+          process.kill(pid, 0)
+          alive = true
+        } catch (error) {
+          alive = /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM"
+        }
+      }
+    } catch {}
+    if (alive) return false
+    rmSync(lock, { force: true })
+  }
+  return false
+}
+
+/**
+ * GITHUB_TOKEN and GALLERY_DIR as the site reads them: the environment first,
+ * then the .env files through Next's own loader, so `${VAR}` expands the same
+ * way. Also the values of secret-looking settings from those files, never to
+ * be logged, and the environment before the files were read, which npm gets.
+ * Without the loader (node_modules gone) the environment alone.
+ * @param {string} root
+ */
+export async function readSettings(root) {
+  const env = { ...process.env }
+  /** @type {Record<string, string | undefined>} */
+  let combined = env
+  /** @type {string[]} */
+  let secrets = []
+  let note = ""
+  try {
+    const { loadEnvConfig } = (await import("@next/env")).default
+    const loaded = loadEnvConfig(root, false, { info() {}, error() {} }, true)
+    combined = loaded.combinedEnv
+    secrets = Object.entries(loaded.parsedEnv ?? {}).flatMap(([name, value]) => (/TOKEN|SECRET|HASH|PASSWORD|KEY/i.test(name) && value ? [value] : []))
+  } catch (error) {
+    note = `could not read the .env files (${reason(error)}), so only the environment counts`
+  }
+  return { env, token: combined.GITHUB_TOKEN || undefined, galleryDir: combined.GALLERY_DIR?.trim() || undefined, secrets, note }
+}
+
 /**
  * @typedef {{ tag: string, commit: string | null, files: string[] | null, at?: number }} Installed
  * @typedef {{
  *   installed: Installed | null,
  *   phase: "idle" | "swapping" | "installing" | "restoring",
- *   swap: { from: Installed, to: string, added: string[] } | null,
+ *   swap: { from: Installed, to: string, added: string[], touched?: boolean } | null,
  *   starts: number[],
  *   failed: string[],
+ *   held: Record<string, { until: number, tries: number }>,
+ *   build: { tag: string, attempts: number } | null,
+ *   building?: boolean,
+ *   needsBuild?: boolean,
+ *   restartSeen?: number,
+ *   attention?: string | null,
  *   lastCheck?: { at: string, result: string },
  * }} State
  */
@@ -36,159 +121,284 @@ const reason = (error) => {
  *   api: string,
  *   repo: string,
  *   token?: string,
+ *   secrets?: string[],
  *   galleryDir?: string,
  *   env?: NodeJS.ProcessEnv,
  *   now?: () => number,
  *   log?: (line: string) => void,
+ *   free?: (path: string) => number,
  *   key: import("node:crypto").KeyObject,
- * }} options key is the release key; env, now and log are for the tests
+ * }} options key is the release key; secrets are values (from .env) never to log; env, now, log and free are for the tests
  */
-export async function run({ root, api, repo, token, galleryDir, env = process.env, now = Date.now, log = console.log, key }) {
-  const say = (/** @type {string} */ line) => log(`[update] ${token ? line.replaceAll(token, "[token]") : line}`)
+export async function run({ root, api, repo, token, secrets = [], galleryDir, env = process.env, now = Date.now, log = console.log, free = freeBytes, key }) {
+  /** @param {string} text */
+  const hide = (text) => {
+    let out = token ? text.replaceAll(token, "[token]") : text
+    for (const secret of secrets) if (secret.length >= 8) out = out.replaceAll(secret, "[hidden]")
+    return out
+  }
+  // npm's output goes on indented lines, so nothing it prints can pass for a line of ours.
+  const say = (/** @type {string} */ line) => log(`[update] ${hide(line).split("\n").map(printable).join("\n  ")}`)
+  /** What the state file (and so the admin) keeps of a result: its first line and the last two of any output, cleaned and short. @param {string} text */
+  const brief = (text) => {
+    const lines = hide(text).split("\n").map((line) => printable(line).trim()).filter(Boolean)
+    return (lines.length > 3 ? [lines[0], ...lines.slice(-2)] : lines).join(" / ").slice(0, 300)
+  }
+
   const dir = join(root, ".update")
-  const incoming = join(dir, "incoming")
-  const keep = keeper(root, galleryDir)
-  const npmEnv = { ...env, npm_config_cache: join(dir, "npm-cache"), npm_config_update_notifier: "false", npm_config_fund: "false" }
-  const running = () => `v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version}`
-
-  /** @type {State} */
-  const state = { installed: null, phase: "idle", swap: null, starts: [], failed: [], ...readState(dir) }
-  if (!Array.isArray(state.failed)) state.failed = []
-  if (!Array.isArray(state.starts)) state.starts = []
-  const save = () => writeState(dir, state)
   mkdirSync(dir, { recursive: true })
-  // What a killed run may have left: a download and npm's cache.
-  for (const leftover of [incoming, npmEnv.npm_config_cache]) rmSync(leftover, { recursive: true, force: true })
-
-  async function build() {
-    try {
-      await npm(["ci", "--omit=dev", "--no-audit"], { cwd: root, env: npmEnv, minutes: 15 })
-      say("installed the packages from the lockfile")
-      await npm(["run", "build"], { cwd: root, env: npmEnv, minutes: 20 })
-      say("built the site")
-    } finally {
-      rmSync(npmEnv.npm_config_cache, { recursive: true, force: true })
-    }
-  }
-
-  async function rollBack() {
-    const swap = state.swap
-    if (!swap) {
-      state.phase = "idle"
-      return save()
-    }
-    state.phase = "restoring"
-    state.failed = [...new Set([...state.failed, swap.to])]
-    save()
-    restore(root, swap.added, keep)
-    say(`put the files of ${swap.from.tag} back and marked ${swap.to} failed`)
-    try {
-      await build()
-    } catch (error) {
-      say(`${swap.from.tag} did not build either: ${reason(error)}`)
-    }
-    Object.assign(state, { installed: swap.from, swap: null, starts: [], phase: "idle" })
-    save()
-  }
-
-  /** The files of the release running, from state or else from its own signed tag. @param {ReturnType<typeof gitHub>} gh @param {string} current */
-  async function runningFiles(gh, current) {
-    if (state.installed?.tag === current && Array.isArray(state.installed.files)) return state.installed.files
-    const entries = await gh.tree(await gh.signedTag(current))
-    return entries.filter((entry) => entry.type === "blob").map((entry) => entry.path)
-  }
-
-  /** @returns {Promise<string>} what happened, for the log and the state file */
-  async function update() {
-    const current = running()
-    const gh = gitHub({ api, repo, token, key, signal: AbortSignal.timeout(checkMs) })
-    const tag = await gh.latest()
-    if (!tag) return "no release on GitHub"
-    if (!parseVersion(tag)) return `the latest release ${JSON.stringify(tag)} is not a vX.Y.Z tag, so it was not installed`
-    if (!isNewer(tag, current)) return `${current} is up to date`
-    if (state.failed.includes(tag)) return `${tag} failed before and is skipped (remove it from "failed" in .update/state.json to try again)`
-    say(`found ${tag}, checking it`)
-    const commit = await gh.signedTag(tag)
-    say(`${tag} is signed with the release key and names commit ${commit.slice(0, 7)}`)
-    await gh.onMain(tag, commit)
-    say(`commit ${commit.slice(0, 7)} is on main`)
-    const entries = await gh.tree(commit)
-    const oldFiles = await runningFiles(gh, current)
-    if (!oldFiles.every(plainPath)) throw new Error(`the file list of ${current} holds a path that is not plain`)
-
-    rmSync(incoming, { recursive: true, force: true })
-    await gitHub({ api, repo, token, key }).download(commit, incoming, entries)
-    say("downloaded the release and matched every file to the commit")
-    const version = JSON.parse(readFileSync(join(incoming, "package.json"), "utf8")).version
-    if (`v${version}` !== tag) throw new Error(`package.json of ${tag} says ${JSON.stringify(String(version).slice(0, 40))}`)
-    try {
-      await npm(["audit", "--package-lock-only", "--audit-level=high"], { cwd: incoming, env: npmEnv, minutes: 2 })
-    } catch (error) {
-      throw new Error(`npm audit did not pass, so ${tag} waits for the next start: ${reason(error)}`)
-    }
-    say(`the lockfile of ${tag} has no high or critical advisory`)
-
-    // The swap. Until state says "swapping" nothing in the site folder has changed.
-    const newFiles = filesIn(incoming)
-    state.swap = null
-    save()
-    const added = backUp(root, oldFiles, newFiles, keep)
-    state.swap = { from: { tag: current, commit: state.installed?.commit ?? null, files: oldFiles }, to: tag, added }
-    state.phase = "swapping"
-    save()
-    try {
-      writeRelease(root, incoming, oldFiles, newFiles, keep)
-      state.phase = "installing"
-      save()
-      say(`swapped the files of ${current} for ${tag}, the old ones are in .update/previous`)
-      await build()
-    } catch (error) {
-      say(`${tag} did not install: ${reason(error)}`)
-      await rollBack()
-      return `${tag} failed, ${current} is back`
-    } finally {
-      rmSync(incoming, { recursive: true, force: true })
-    }
-    Object.assign(state, { installed: { tag, commit, files: newFiles, at: now() }, phase: "idle", starts: [now()] })
-    save()
-    return `installed ${tag}`
-  }
-
-  // A kill while files were in flux: the old version comes back first.
-  if (state.phase !== "idle") {
-    say(`the update to ${state.swap?.to ?? "a new release"} did not finish, going back`)
-    await rollBack()
-  } else if (state.swap && state.installed?.tag === state.swap.to && now() - (state.installed.at ?? 0) < crashWindow) {
-    state.starts = [...state.starts, now()].filter((at) => now() - at < crashWindow)
-    save()
-    if (state.starts.length >= 3) {
-      say(`${state.swap.to} started ${state.starts.length} times within 15 minutes of its install, going back`)
-      await rollBack()
-    }
-  }
-
-  let result = ""
+  const lock = join(dir, "lock")
+  if (busy.has(dir) || !takeLock(lock)) return say("another start is updating this site right now, so this one leaves it alone")
+  busy.add(dir)
   try {
-    result = await update()
-  } catch (error) {
-    result = `no update: ${reason(error)}`
-    rmSync(incoming, { recursive: true, force: true })
+    await start()
+  } finally {
+    busy.delete(dir)
+    rmSync(lock, { force: true })
   }
-  say(result)
-  state.lastCheck = { at: new Date(now()).toISOString(), result }
-  save()
 
-  // The first start under the updater, or after a release was put in by hand:
-  // the same clean install an update gets.
-  const current = running()
-  if (state.installed?.tag !== current) {
-    say(`first start of ${current} under the updater, installing the packages and building`)
-    try {
-      await build()
-      Object.assign(state, { installed: { tag: current, commit: null, files: null }, swap: null, starts: [] })
-      save()
-    } catch (error) {
-      say(`the clean install failed: ${reason(error)}`)
+  async function start() {
+    const incoming = join(dir, "incoming")
+    const keep = keeper(root, galleryDir)
+    const npmEnv = { ...env, npm_config_cache: join(dir, "npm-cache"), npm_config_update_notifier: "false", npm_config_fund: "false" }
+    const running = () => `v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version}`
+    // The lock shows it is alive while npm runs, which can take longer than the lock's half hour.
+    const touch = () => utimesSync(lock, new Date(), new Date())
+
+    /** @type {State} */
+    const state = { installed: null, phase: "idle", swap: null, starts: [], failed: [], held: {}, build: null, ...readState(dir) }
+    if (!Array.isArray(state.failed)) state.failed = []
+    if (!Array.isArray(state.starts)) state.starts = []
+    if (!state.held || typeof state.held !== "object" || Array.isArray(state.held)) state.held = {}
+    state.attention = null
+    const save = () => writeState(dir, state)
+    // What a killed run may have left: a download and npm's cache.
+    for (const leftover of [incoming, npmEnv.npm_config_cache]) rmSync(leftover, { recursive: true, force: true })
+
+    async function build() {
+      try {
+        touch()
+        try {
+          await npm(["ci", "--omit=dev", "--no-audit"], { cwd: root, env: npmEnv, minutes: 15 })
+        } catch (error) {
+          // The registry or the network, not the release.
+          throw Object.assign(/** @type {Error} */ (error), { retry: true })
+        }
+        say("installed the packages from the lockfile")
+        touch()
+        await npm(["run", "build"], { cwd: root, env: npmEnv, minutes: 20 })
+        say("built the site")
+      } finally {
+        rmSync(npmEnv.npm_config_cache, { recursive: true, force: true })
+      }
     }
+
+    /** Failed for good, or held for a later try when the cause may pass. @param {string} tag @param {boolean} retry */
+    function mark(tag, retry) {
+      const tried = (state.held[tag]?.tries ?? 0) + 1
+      if (retry && tried < tries) {
+        state.held[tag] = { until: now() + holdMs, tries: tried }
+        return `${tag} is tried again after ${new Date(now() + holdMs).toISOString().slice(0, 16)} UTC`
+      }
+      state.failed = [...new Set([...state.failed, tag])]
+      delete state.held[tag]
+      return `marked ${tag} failed`
+    }
+
+    /**
+     * Puts the files, node_modules and .next of the version before the swap
+     * back. Only renames and copies, so it needs no network; a build follows
+     * at the end of the start if node_modules or .next could not come back.
+     * @param {boolean} retry
+     */
+    function rollBack(retry) {
+      const swap = state.swap
+      if (!swap) {
+        state.phase = "idle"
+        return save()
+      }
+      let marked = `${swap.to} was marked before`
+      if (state.phase !== "restoring") {
+        marked = mark(swap.to, retry)
+        state.phase = "restoring"
+        save()
+      }
+      restore(root, swap.added, keep)
+      const whole = putBack(root)
+      Object.assign(state, { installed: swap.from, swap: null, starts: [], phase: "idle", needsBuild: Boolean(state.needsBuild || (swap.touched && !whole)) })
+      save()
+      say(`put the files of ${swap.from.tag} back and ${marked}`)
+    }
+
+    /** Whether this start is the restart the admin asked for (it writes .update/restart.json as it exits). Each counts once. */
+    function planned() {
+      let at = 0
+      try {
+        at = Number(JSON.parse(readFileSync(join(dir, "restart.json"), "utf8")).at) || 0
+      } catch {}
+      if (!at || at > now() || now() - at > plannedMs || at === state.restartSeen) return false
+      state.restartSeen = at
+      save()
+      return true
+    }
+
+    /** The files of the release running, from state or else from its own signed tag. @param {ReturnType<typeof gitHub>} gh @param {string} current */
+    async function runningFiles(gh, current) {
+      if (state.installed?.tag === current && Array.isArray(state.installed.files)) return state.installed.files
+      const entries = await gh.files((await gh.signedTag(current)).tree)
+      return entries.filter((entry) => entry.type === "blob").map((entry) => entry.path)
+    }
+
+    /** @returns {Promise<string>} what happened, for the log and the state file */
+    async function update() {
+      const current = running()
+      const gh = gitHub({ api, repo, token, key, signal: AbortSignal.timeout(checkMs) })
+      const tag = await gh.latest()
+      if (!tag) return "no release on GitHub"
+      if (!parseVersion(tag)) return `the latest release ${JSON.stringify(tag)} is not a vX.Y.Z tag, so it was not installed`
+      if (!isNewer(tag, current)) return `${current} is up to date`
+      if (state.failed.includes(tag)) return `${tag} failed before and is skipped (remove it from "failed" in .update/state.json to try again)`
+      const hold = state.held[tag]
+      if (hold && hold.until > now()) return `${tag} was rolled back and waits until ${new Date(hold.until).toISOString().slice(0, 16)} UTC before another try`
+      say(`found ${tag}, checking it`)
+      const { commit, tree } = await gh.signedTag(tag)
+      say(`${tag} is signed with the release key and names commit ${commit.slice(0, 7)} and tree ${tree.slice(0, 7)}`)
+      await gh.onMain(tag, commit)
+      say(`commit ${commit.slice(0, 7)} is on main`)
+      const oldFiles = await runningFiles(gh, current)
+      if (!oldFiles.every(plainPath)) throw new Error(`the file list of ${current} holds a path that is not plain`)
+
+      rmSync(incoming, { recursive: true, force: true })
+      await gitHub({ api, repo, token, key }).download(commit, incoming, tree)
+      say("downloaded the release, and its files are the tree the signed tag names")
+      const version = JSON.parse(readFileSync(join(incoming, "package.json"), "utf8")).version
+      if (`v${version}` !== tag) throw new Error(`package.json of ${tag} says ${JSON.stringify(printable(version).slice(0, 40))}`)
+      touch()
+      try {
+        await npm(["audit", "--package-lock-only", "--audit-level=high"], { cwd: incoming, env: npmEnv, minutes: 2 })
+      } catch (error) {
+        throw new Error(`npm audit did not pass, so ${tag} waits for the next start: ${reason(error)}`)
+      }
+      say(`the lockfile of ${tag} has no high or critical advisory`)
+      // Room for the old files, a new node_modules with npm's cache, and a new build beside the old ones.
+      const needed = 2 * sizeOf(incoming) + 2 * sizeOf(join(root, "node_modules")) + sizeOf(join(root, ".next"))
+      const left = free(root)
+      if (left < needed) throw new Error(`${tag} needs about ${Math.ceil(needed / 2 ** 20)} MB free on the disk and there are ${Math.floor(left / 2 ** 20)} MB, so it waits for the next start`)
+
+      // The swap. Until state says "swapping" nothing in the site folder has changed.
+      const newFiles = filesIn(incoming)
+      dropAside(root)
+      state.swap = null
+      save()
+      const added = backUp(root, oldFiles, newFiles, keep)
+      state.swap = { from: { tag: current, commit: state.installed?.commit ?? null, files: oldFiles }, to: tag, added }
+      state.phase = "swapping"
+      save()
+      try {
+        writeRelease(root, incoming, oldFiles, newFiles, keep)
+        state.phase = "installing"
+        state.swap.touched = true
+        save()
+        say(`swapped the files of ${current} for ${tag}, the old ones are in .update/previous`)
+        setAside(root)
+        await build()
+      } catch (error) {
+        say(`${tag} did not install: ${reason(error)}`)
+        // Only a build that ran and failed is the release's own fault; anything else may pass another time.
+        rollBack(/** @type {{ retry?: boolean }} */ (error)?.retry !== false)
+        return `${tag} did not install, ${current} is back`
+      } finally {
+        rmSync(incoming, { recursive: true, force: true })
+      }
+      delete state.held[tag]
+      Object.assign(state, { installed: { tag, commit, files: newFiles, at: now() }, phase: "idle", starts: [now()], needsBuild: false, build: null })
+      save()
+      return `installed ${tag}`
+    }
+
+    /** npm ci and the build for the version in package.json, at most three times in a row. @param {string} current */
+    async function rebuild(current) {
+      const attempts = state.build?.tag === current ? state.build.attempts : 0
+      if (attempts >= builds) {
+        state.attention = `The clean install of ${current} failed ${attempts} times in a row, so the site starts with what is there. Fix the cause (the console has the details), then remove "build" from .update/state.json and restart.`
+        say(`the clean install of ${current} failed ${attempts} times in a row and is not tried again until "build" is removed from .update/state.json`)
+        return save()
+      }
+      say(state.installed?.tag === current ? `${current} needs its packages and build again, installing and building` : `first start of ${current} under the updater, installing the packages and building`)
+      // What a swap kept aside belongs to the version before; this build sets aside its own.
+      dropAside(root)
+      Object.assign(state, { swap: null, build: { tag: current, attempts: attempts + 1 }, building: true })
+      save()
+      try {
+        setAside(root)
+        await build()
+        dropAside(root)
+        if (state.installed?.tag !== current) state.installed = { tag: current, commit: null, files: null }
+        Object.assign(state, { building: false, needsBuild: false, build: null })
+      } catch (error) {
+        say(`the clean install failed: ${reason(error)}`)
+        putBack(root)
+        state.building = false
+        state.attention = `The clean install of ${current} failed (try ${attempts + 1} of ${builds}), so the site starts with what was there before. The next start tries again.`
+      }
+      save()
+    }
+
+    // Undo what a kill left half done: a build first, then a swap; else count crash-loop starts.
+    const asked = planned()
+    let stuck = false
+    try {
+      if (state.building) {
+        say("a build did not finish, putting the node_modules and .next from before it back")
+        putBack(root)
+        state.building = false
+        save()
+      }
+      if (state.phase !== "idle") {
+        say(`the update to ${state.swap?.to ?? "a new release"} did not finish, going back`)
+        rollBack(true)
+      } else if (state.swap) {
+        if (state.installed?.tag !== state.swap.to || now() - (state.installed.at ?? 0) >= crashWindow) {
+          // The 15 minutes are over: the new version stays, and what was kept to go back goes.
+          state.swap = null
+          dropAside(root)
+          save()
+        } else if (asked) {
+          say("this start is the restart asked for in the admin, so it is not counted as a crash")
+        } else {
+          state.starts = [...state.starts, now()].filter((at) => now() - at < crashWindow)
+          save()
+          if (state.starts.length >= 3) {
+            say(`${state.swap.to} started ${state.starts.length} times within 15 minutes of its install, going back`)
+            rollBack(true)
+          }
+        }
+      }
+    } catch (error) {
+      stuck = true
+      say(`going back did not work: ${reason(error)}. Every start tries again, and no update is installed until it works`)
+      state.attention = brief(`Going back to ${state.swap?.from.tag ?? "the version before"} did not work: ${reason(error)}`)
+      save()
+    }
+
+    let result = "no update: going back did not work, see the console"
+    if (!stuck) {
+      try {
+        result = await update()
+      } catch (error) {
+        result = `no update: ${reason(error)}`
+        rmSync(incoming, { recursive: true, force: true })
+      }
+    }
+    say(result)
+    state.lastCheck = { at: new Date(now()).toISOString(), result: brief(result) }
+    save()
+
+    // The first start under the updater, a release put in by hand, a rollback
+    // that could not bring node_modules or .next back, or either one missing.
+    // Not while going back is stuck: what it still has to put back is set aside.
+    const current = running()
+    const missing = !existsSync(join(root, "node_modules")) || !existsSync(join(root, ".next", "BUILD_ID"))
+    if (!stuck && (missing || state.installed?.tag !== current || state.needsBuild)) await rebuild(current)
   }
 }

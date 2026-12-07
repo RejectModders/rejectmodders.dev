@@ -208,7 +208,10 @@ from it.
   release and whether it passes the updater's checks short of the download
   (checked at most every ten minutes; "Could not check" when GitHub does not
   answer within a few seconds), and the last start's record: the tag the
-  updater installed, its last result and any failed tags. **Restart and
+  updater installed, its last result, any failed tags, tags rolled back and
+  held for a later try, and "Needs attention" when a start could not finish
+  something by itself (going back, or a clean install that failed three
+  times). A restart from here is not counted as a crash. **Restart and
   update** asks for your authenticator code again (your password when the
   second factor is off), with the same limits as sign in, and restarts the
   site so the startup line installs a release that passes. The site is down

@@ -94,11 +94,25 @@ test.describe("updater state", () => {
     const dir = mkdtempSync(join(tmpdir(), "update-admin-"))
     try {
       const started = Date.parse("2026-12-07T12:00:00Z")
-      expect(readUpdateState(dir, started)).toEqual({ started: false, installed: null, lastCheck: null, failed: [] })
+      expect(readUpdateState(dir, started, started)).toEqual({ started: false, installed: null, lastCheck: null, failed: [], held: [], attention: null })
       const write = (at: string, result = "v2.1.1 is up to date") =>
         writeFileSync(join(dir, "state.json"), JSON.stringify({ installed: { tag: "v2.1.1" }, lastCheck: { at, result }, failed: ["v2.0.9"] }))
       write("2026-12-07T11:40:00.000Z")
-      expect(readUpdateState(dir, started)).toEqual({ started: true, installed: "v2.1.1", lastCheck: { at: "2026-12-07T11:40:00.000Z", result: "v2.1.1 is up to date" }, failed: ["v2.0.9"] })
+      expect(readUpdateState(dir, started, started)).toEqual({
+        started: true,
+        installed: "v2.1.1",
+        lastCheck: { at: "2026-12-07T11:40:00.000Z", result: "v2.1.1 is up to date" },
+        failed: ["v2.0.9"],
+        held: [],
+        attention: null,
+      })
+      // A release held for a later try while its time has not come, and what the start could not do itself, without controls.
+      const until = started + 3600_000
+      writeFileSync(
+        join(dir, "state.json"),
+        JSON.stringify({ held: { "v2.2.0": { until, tries: 1 }, "v2.1.9": { until: started - 1, tries: 2 } }, attention: "The clean install of v2.1.1 failed\u009b2K‮3 times." }),
+      )
+      expect(readUpdateState(dir, started, started)).toMatchObject({ held: [{ tag: "v2.2.0", until: new Date(until).toISOString() }], attention: "The clean install of v2.1.1 failed 2K 3 times." })
       write("2026-12-06T09:00:00.000Z")
       expect(readUpdateState(dir, started).started, "a record from a start a day ago").toBe(false)
       const token = `ghp_${randomBytes(18).toString("hex")}`

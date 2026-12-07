@@ -4,9 +4,11 @@
 // in flux, so a start after a kill puts them back. The site runs from its own
 // folder, so npm ci there (which deletes node_modules first) leaves no second
 // copy and nothing stale. Never touched: .env files, the photo folder,
-// .update/ itself, and any file neither release lists.
+// .update/ itself, and any file neither release lists. node_modules and .next
+// are moved aside before a build and back after a failed one, so going back
+// needs no network.
 import { spawn } from "node:child_process"
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { filesIn } from "./github.mjs"
 
@@ -31,20 +33,22 @@ export const plainPath = (path) =>
   typeof path === "string" && path.split("/").every((part) => part !== "" && part !== "." && part !== ".." && !/[\\:\0]/.test(part))
 
 /**
- * Which paths the updater must leave alone.
+ * Which paths the updater must leave alone. Compared without case, since on a
+ * disk that ignores it .ENV is .env.
  * @param {string} root
  * @param {string} [galleryDir]
  * @returns {(path: string) => boolean}
  */
 export function keeper(root, galleryDir) {
-  const gallery = galleryDir ? relative(resolve(root), resolve(root, galleryDir)).split(sep).join("/") : ""
+  const gallery = galleryDir ? relative(resolve(root), resolve(root, galleryDir)).split(sep).join("/").toLowerCase() : ""
   const inside = gallery !== "" && !gallery.startsWith("..") && !isAbsolute(gallery)
   return (path) => {
-    const top = path.split("/")[0]
+    const lower = path.toLowerCase()
+    const top = lower.split("/")[0]
     return (
       top.startsWith(".env") ||
       ["gallery", ".update", "node_modules", ".next"].includes(top) ||
-      (inside && (path === gallery || path.startsWith(`${gallery}/`)))
+      (inside && (lower === gallery || lower.startsWith(`${gallery}/`)))
     )
   }
 }
@@ -64,11 +68,22 @@ function placeIn(root, path) {
   return join(root, ...parts)
 }
 
-/** Copies a file over another without a moment where it is half written. @param {string} from @param {string} to */
+/**
+ * Copies a file over another without a moment where it is half written. A
+ * copy a kill left behind is removed first, and a failed rename leaves none.
+ * @param {string} from @param {string} to
+ */
 function place(from, to) {
   mkdirSync(dirname(to), { recursive: true })
-  copyFileSync(from, `${to}.update-new`)
-  renameSync(`${to}.update-new`, to)
+  const temp = `${to}.update-new`
+  rmSync(temp, { force: true })
+  copyFileSync(from, temp)
+  try {
+    renameSync(temp, to)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
+  }
 }
 
 /** Removes the folders above a removed file that are now empty. @param {string} root @param {string} file */
@@ -123,13 +138,17 @@ export function backUp(root, oldFiles, newFiles, keep) {
  * @param {(path: string) => boolean} keep
  */
 export function writeRelease(root, incoming, oldFiles, newFiles, keep) {
-  for (const path of newFiles) if (!keep(path)) place(join(incoming, ...path.split("/")), placeIn(root, path))
   const fresh = new Set(newFiles)
-  for (const path of oldFiles) {
-    if (keep(path) || fresh.has(path)) continue
-    const target = placeIn(root, path)
-    rmSync(target, { force: true })
-    prune(root, target)
+  // The updater's own files go last, so a kill before them leaves the old updater whole to put things back.
+  const updater = (/** @type {string} */ path) => path === "scripts/update.mjs" || path.startsWith("scripts/update/")
+  for (const last of [false, true]) {
+    for (const path of newFiles) if (updater(path) === last && !keep(path)) place(join(incoming, ...path.split("/")), placeIn(root, path))
+    for (const path of oldFiles) {
+      if (updater(path) !== last || keep(path) || fresh.has(path)) continue
+      const target = placeIn(root, path)
+      rmSync(target, { force: true })
+      prune(root, target)
+    }
   }
 }
 
@@ -145,16 +164,64 @@ export function restore(root, added, keep) {
     if (!plainPath(path) || keep(path)) continue
     const target = placeIn(root, path)
     rmSync(target, { force: true })
+    rmSync(`${target}.update-new`, { force: true })
     prune(root, target)
   }
   const previous = join(root, ".update", "previous")
   if (!existsSync(previous)) return
-  for (const path of filesIn(previous)) if (!keep(path)) place(join(previous, ...path.split("/")), placeIn(root, path))
+  for (const path of filesIn(previous)) {
+    const from = join(previous, ...path.split("/"))
+    // Only the plain files backUp saved: a link put there is skipped, not followed.
+    if (keep(path) || !plainPath(path) || !lstatSync(from).isFile()) continue
+    place(from, placeIn(root, path))
+  }
+}
+
+/** What a build replaces, and where it waits meanwhile in .update. */
+const built = ["node_modules", ".next"]
+/** @param {string} root @param {string} name */
+const asideOf = (root, name) => join(root, ".update", `previous-${name}`)
+
+/** Moves node_modules and .next out of the way of a build. @param {string} root */
+export function setAside(root) {
+  mkdirSync(join(root, ".update"), { recursive: true })
+  for (const name of built) {
+    rmSync(asideOf(root, name), { recursive: true, force: true })
+    if (existsSync(join(root, name))) renameSync(join(root, name), asideOf(root, name))
+  }
+}
+
+/** Puts back what setAside moved. True when both came back. Safe to run again after a kill. @param {string} root */
+export function putBack(root) {
+  let whole = true
+  for (const name of built) {
+    if (!existsSync(asideOf(root, name))) {
+      whole = false
+      continue
+    }
+    rmSync(join(root, name), { recursive: true, force: true })
+    renameSync(asideOf(root, name), join(root, name))
+  }
+  return whole
+}
+
+/** @param {string} root */
+export function dropAside(root) {
+  for (const name of built) rmSync(asideOf(root, name), { recursive: true, force: true })
+}
+
+/** Bytes under path, links not followed. @param {string} path @returns {number} */
+export function sizeOf(path) {
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (!stat?.isDirectory()) return stat?.size ?? 0
+  return readdirSync(path).reduce((sum, name) => sum + sizeOf(join(path, name)), 0)
 }
 
 /**
  * Runs npm with fixed arguments and fails with the end of its output. The
- * output is kept back on success so the log stays one line a step.
+ * output is kept back on success so the log stays one line a step. The error's
+ * retry says whether another try could pass: npm or its child was killed
+ * (a timeout, or memory) or the output names a network error.
  * @param {string[]} args
  * @param {{ cwd: string, env: NodeJS.ProcessEnv, minutes: number }} options
  * @returns {Promise<void>}
@@ -173,7 +240,8 @@ export function npm(args, { cwd, env, minutes }) {
     child.on("close", (code, signal) => {
       if (code === 0) return done()
       const tail = output.trim().split("\n").slice(-15).join("\n")
-      fail(new Error(`npm ${args[0]} failed (${signal ?? `exit code ${code}`})${tail ? `:\n${tail}` : ""}`))
+      const retry = signal !== null || /\bsignal SIG[A-Z]+|fetch failed|Failed to fetch|E(NOTFOUND|AI_AGAIN|CONNREFUSED|CONNRESET|TIMEDOUT|HOSTUNREACH|NETUNREACH)\b/.test(output)
+      fail(Object.assign(new Error(`npm ${args[0]} failed (${signal ?? `exit code ${code}`})${tail ? `:\n${tail}` : ""}`), { retry }))
     })
   })
 }
