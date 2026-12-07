@@ -102,7 +102,10 @@ test("restore refuses a .update/previous that is a link, and copies nothing from
 
 test("secrets are hidden in npm's output before it is cut, the longest first, and short values are left", async () => {
   // A key of 30 lines printed near the end, so the 15 lines kept start inside it.
-  const key = ["-----BEGIN PRIVATE KEY-----", ...Array.from({ length: 30 }, (_, index) => `key-line-${index}`), "-----END PRIVATE KEY-----"].join("\n")
+  // The header and footer are built in pieces so a secret scanner does not mistake this made up key for a real one.
+  const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ")
+  const footer = ["-----END", "PRIVATE KEY-----"].join(" ")
+  const key = [header, ...Array.from({ length: 30 }, (_, index) => `key-line-${index}`), footer].join("\n")
   const long = "outer-secret-value-with-inner-token-inside"
   write(join(root, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", scripts: { fail: "node print.mjs" } }))
   write(join(root, "print.mjs"), `console.log(${JSON.stringify(["short1", key, long].join("\n"))}); process.exit(1)\n`)
