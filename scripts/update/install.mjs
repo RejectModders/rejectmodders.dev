@@ -42,6 +42,17 @@ export const plainPath = (path) =>
 export const secretName = /TOKEN|SECRET|HASH|PASSWORD|KEY/i
 
 /**
+ * text with every value of 8 characters or more replaced by "[hidden]", the
+ * longest first, so a value inside a longer one cannot leave the rest of the
+ * longer one showing. Shorter values are left, as they would hide ordinary words.
+ * @param {string} text @param {(string | undefined)[]} values
+ */
+export const hideValues = (text, values) =>
+  /** @type {string[]} */ (values.filter((value) => typeof value === "string" && value.length >= 8))
+    .toSorted((a, b) => b.length - a.length)
+    .reduce((out, value) => out.replaceAll(value, "[hidden]"), text)
+
+/**
  * Which paths the updater must leave alone. Compared without case, since on a
  * disk that ignores it .ENV is .env.
  * @param {string} root
@@ -170,6 +181,10 @@ export function writeRelease(root, incoming, oldFiles, newFiles, keep) {
  * @param {(path: string) => boolean} keep
  */
 export function restore(root, added, keep) {
+  const previous = join(root, ".update", "previous")
+  const saved = lstatSync(previous, { throwIfNoEntry: false })
+  // A link (or junction) in its place could point anywhere, so it is never followed, and nothing changes before that is known.
+  if (saved && !saved.isDirectory()) throw new Error(".update/previous is not a plain folder, so nothing was put back from it.")
   for (const path of added) {
     if (!plainPath(path) || keep(path)) continue
     const target = placeIn(root, path)
@@ -177,11 +192,7 @@ export function restore(root, added, keep) {
     rmSync(`${target}.update-new`, { force: true })
     prune(root, target)
   }
-  const previous = join(root, ".update", "previous")
-  const saved = lstatSync(previous, { throwIfNoEntry: false })
   if (!saved) return
-  // A link (or junction) in its place could point anywhere, so it is never followed.
-  if (!saved.isDirectory()) throw new Error(".update/previous is not a plain folder, so nothing was put back from it.")
   for (const path of filesIn(previous)) {
     const from = join(previous, ...path.split("/"))
     // Only the plain files backUp saved: a link put there is skipped, not followed.
@@ -244,18 +255,24 @@ export function npm(args, { cwd, env, minutes }) {
   return new Promise((done, fail) => {
     // The arguments are fixed words, so the shell Windows needs for npm.cmd reads nothing from outside.
     const child = spawn("npm", args, { cwd, env, shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"], timeout: minutes * 60_000 })
+    // A build can print the environment it got, panel variables included. The
+    // secret-looking values are hidden before the output is cut, and the window
+    // is that much longer, so what a cut leaves of one at its start goes too.
+    const secrets = Object.entries(env).flatMap(([name, value]) => (secretName.test(name) && value ? [value] : []))
+    const extra = Math.max(0, ...secrets.map((value) => value.length))
     let output = ""
+    let cut = false
     const keep = (/** @type {Buffer} */ chunk) => {
-      output = (output + chunk.toString()).slice(-3000)
+      output += chunk.toString()
+      if (output.length > 3000 + extra) [output, cut] = [output.slice(-(3000 + extra)), true]
     }
     child.stdout.on("data", keep)
     child.stderr.on("data", keep)
     child.on("error", fail)
     child.on("close", (code, signal) => {
       if (code === 0) return done()
-      let tail = output.trim().split("\n").slice(-15).join("\n")
-      // A build can print the environment it got, panel variables included; the secret-looking ones are hidden here.
-      for (const [name, value] of Object.entries(env)) if (secretName.test(name) && value && value.length >= 8) tail = tail.replaceAll(value, "[hidden]")
+      const shown = hideValues(output, secrets)
+      const tail = (cut ? shown.slice(extra) : shown).trim().split("\n").slice(-15).join("\n")
       const retry = signal !== null || /\bsignal SIG[A-Z]+|fetch failed|Failed to fetch|E(NOTFOUND|AI_AGAIN|CONNREFUSED|CONNRESET|TIMEDOUT|HOSTUNREACH|NETUNREACH)\b/.test(output)
       fail(Object.assign(new Error(`npm ${args[0]} failed (${signal ?? `exit code ${code}`})${tail ? `:\n${tail}` : ""}`), { retry }))
     })

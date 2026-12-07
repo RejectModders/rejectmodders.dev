@@ -109,6 +109,9 @@ const npmEnv = (extra: Record<string, string> = {}) => ({
 })
 /** An environment with only what node needs to run, as on a server with no settings. */
 const cleanEnv = () => Object.fromEntries(["PATH", "Path", "SystemRoot"].flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : []))) as NodeJS.ProcessEnv
+// The real scripts/update.mjs in a child must not reach GitHub: fetch fails at once, and a dead proxy on 127.0.0.1 backs that up.
+const noNetwork = 'data:text/javascript,globalThis.fetch = () => Promise.reject(new Error("no network in this test"))'
+const offline = () => ({ ...cleanEnv(), HTTPS_PROXY: down, HTTP_PROXY: down, NODE_USE_ENV_PROXY: "1", npm_config_registry: `${down}/`, npm_config_offline: "true" })
 /** Every *.update-new left anywhere in the site folder. */
 const leftovers = () =>
   readdirSync(root, { recursive: true, withFileTypes: true })
@@ -540,20 +543,27 @@ test("going back that keeps failing is tried at every start, updates wait, and n
   expect(state()).toMatchObject({ phase: "idle", installed: { tag: "v1.0.0" }, held: { "v1.1.0": { tries: 1 } }, attention: null })
 })
 
-test("a failed build whose going back fails too keeps what going back needs, and the next start finishes it without npm", async () => {
+test("a failed build whose going back keeps failing leaves the old build to start, and a later start finishes going back without npm", async () => {
   makeRoot({ withState: true })
   const before = snapshot()
   const fake = await github("v1.1.0")
   const first = await start(fake.api, { env: npmEnv({ UPDATE_TEST_FAIL: "1.1.0", UPDATE_TEST_BLOCK: "app/old-only.txt" }) })
   await fake.close()
-  const text = first.join("\n")
-  expect(text).toContain("going back did not work")
-  // No build at the end of that start over a half restored folder.
-  expect(text).not.toMatch(/first start of|needs its packages and build again/)
-  expect(state()).toMatchObject({ phase: "restoring", failed: ["v1.1.0"], swap: { to: "v1.1.0" } })
-  expect(state().attention).toContain("Going back to v1.0.0 did not work")
-  expect(read(".update/previous-.next/BUILD_ID")).toBe("1.0.0")
-  expect(readdirSync(join(root, ".update", "previous-node_modules")).toSorted()).toEqual(["dev-pkg", "stray"])
+  // The cause stays for one more start; neither start builds over the half restored folder.
+  const second = await start(down, { env: npmEnv({ npm_config_registry: `${down}/` }) })
+  for (const lines of [first, second]) {
+    const text = lines.join("\n")
+    expect(text).toContain("going back did not work")
+    expect(text).not.toMatch(/first start of|needs its packages and build again/)
+    expect(state()).toMatchObject({ phase: "restoring", failed: ["v1.1.0"], swap: { to: "v1.1.0", builtBack: true } })
+    expect(state().attention).toContain("Going back to v1.0.0 did not work")
+    // The old build is in place, so the site starts on it meanwhile; the saved file copies wait in .update/previous.
+    expect(read(".next/BUILD_ID")).toBe("1.0.0")
+    expect(modules()).toEqual(["dev-pkg", "stray"])
+    expect(existsSync(join(root, ".update", "previous-node_modules"))).toBe(false)
+    expect(read(".update/previous/app/old-only.txt")).toBe("only in 1.0.0\n")
+  }
+  expect(second.join("\n")).not.toContain("installed the packages")
   // Once the cause is gone, the next start puts 1.0.0 back whole, with GitHub and the registry unreachable.
   rmSync(join(root, "app", "old-only.txt"), { recursive: true })
   const next = await start(down, { env: npmEnv({ npm_config_registry: `${down}/` }) })
@@ -648,9 +658,17 @@ test("a damaged updater still lets the site start", () => {
   }
   // As a kill halfway through writing the updater's files could leave it.
   write(join(root, "scripts", "update", "run.mjs"), 'export { run } from "./gone.mjs"\n')
-  const child = spawnSync(process.execPath, [join(root, "scripts", "update.mjs")], { env: cleanEnv(), encoding: "utf8" })
-  expect(child.status).toBe(0)
-  expect(child.stdout).toMatch(/^\[update\] stopped: /)
+  // A whole older updater waits in .update/previous, as after any good install. It runs only while an update is under way.
+  const saved = join(root, ".update", "previous", "scripts", "update")
+  mkdirSync(saved, { recursive: true })
+  for (const name of readdirSync(join("scripts", "update"))) copyFileSync(join("scripts", "update", name), join(saved, name))
+  for (const phase of [undefined, null, "idle", "something else"]) {
+    write(join(root, ".update", "state.json"), JSON.stringify({ phase }))
+    const child = spawnSync(process.execPath, ["--import", noNetwork, join(root, "scripts", "update.mjs")], { env: offline(), encoding: "utf8" })
+    expect(child.status, String(phase)).toBe(0)
+    expect(child.stdout, String(phase)).toMatch(/^\[update\] stopped: /)
+    expect(child.stdout, String(phase)).not.toContain("the copy saved before the update runs")
+  }
 })
 
 test("a kill at any step of writing a release, the updater's own files included, leaves a start that puts the old release back", () => {
@@ -665,9 +683,7 @@ test("a kill at any step of writing a release, the updater's own files included,
   }
   const old = { ...oldFiles(), ...updater }
   const next = { ...newFiles(), ...nextUpdater }
-  // The start must not reach GitHub: fetch fails at once, and a dead proxy on 127.0.0.1 backs that up.
-  const noNetwork = 'data:text/javascript,globalThis.fetch = () => Promise.reject(new Error("no network in this test"))'
-  const env = { ...cleanEnv(), HTTPS_PROXY: down, HTTP_PROXY: down, NODE_USE_ENV_PROXY: "1", npm_config_registry: `${down}/`, npm_config_offline: "true" }
+  const env = offline()
   const realRename = fs.renameSync
   // The updater imports renameSync by name; this swaps what that name points at.
   const setRename = (rename: typeof realRename) => {

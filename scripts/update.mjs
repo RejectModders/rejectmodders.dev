@@ -41,21 +41,20 @@ try {
     // A kill while the updater's own files were being replaced can leave new and
     // old ones that do not load together. The whole copy saved before the swap
     // does, and it puts the old release back.
-    let phase = "idle"
+    // Only then: after a good install .update/previous holds an older updater, which must not run a whole update with its older key and checks.
+    let phase = null
     try {
       phase = JSON.parse(readFileSync(join(root, ".update", "state.json"), "utf8")).phase
     } catch {}
-    if (phase === "idle") throw error
+    if (!["swapping", "installing", "restoring"].includes(phase)) throw error
     console.log(`[update] the updater does not load (${message(error)}), so the copy saved before the update runs`)
     updater = await load(join(root, ".update", "previous", "scripts", "update"))
   }
   const { releaseSource, readSettings, run, key } = updater
   const { env, token, galleryDir, secrets, note } = await readSettings(root)
-  hide = (text) => {
-    let out = token ? text.replaceAll(token, "[token]") : text
-    for (const secret of secrets) if (secret.length >= 8) out = out.replaceAll(secret, "[hidden]")
-    return out
-  }
+  // Longest first, so a value inside a longer one cannot leave the rest showing; under 8 characters they would hide ordinary words.
+  const values = /** @type {string[]} */ ([token, ...secrets].filter((value) => typeof value === "string" && value.length >= 8)).toSorted((a, b) => b.length - a.length)
+  hide = (text) => values.reduce((out, value) => out.replaceAll(value, "[hidden]"), text)
   if (note) console.log(`[update] ${note}`)
   await run({ root, ...releaseSource, token, secrets, galleryDir, env, key })
 } catch (error) {

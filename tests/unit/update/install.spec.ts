@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { backUp, keeper, plainPath, putBack, restore, setAside, writeRelease } from "../../../scripts/update/install.mjs"
+import { backUp, hideValues, keeper, npm, plainPath, putBack, restore, setAside, writeRelease } from "../../../scripts/update/install.mjs"
 
 let base = ""
 let root = ""
@@ -93,8 +93,28 @@ test("restore refuses a .update/previous that is a link, and copies nothing from
   write(join(base, "outside/app/from-outside.txt"), "from outside")
   mkdirSync(join(root, ".update"))
   symlinkSync(join(base, "outside"), join(root, ".update/previous"), "junction")
-  expect(() => restore(root, [], keeper(root))).toThrow(".update/previous is not a plain folder")
+  // A file the new release added, which going back would remove: refused before anything changes, it stays.
+  write(join(root, "lib/added.txt"), "added by the new release")
+  expect(() => restore(root, ["lib/added.txt"], keeper(root))).toThrow(".update/previous is not a plain folder")
+  expect(read("lib/added.txt")).toBe("added by the new release")
   expect(existsSync(join(root, "app"))).toBe(false)
+})
+
+test("secrets are hidden in npm's output before it is cut, the longest first, and short values are left", async () => {
+  // A key of 30 lines printed near the end, so the 15 lines kept start inside it.
+  const key = ["-----BEGIN PRIVATE KEY-----", ...Array.from({ length: 30 }, (_, index) => `key-line-${index}`), "-----END PRIVATE KEY-----"].join("\n")
+  const long = "outer-secret-value-with-inner-token-inside"
+  write(join(root, "package.json"), JSON.stringify({ name: "x", version: "1.0.0", scripts: { fail: "node print.mjs" } }))
+  write(join(root, "print.mjs"), `console.log(${JSON.stringify(["short1", key, long].join("\n"))}); process.exit(1)\n`)
+  // The value inside the longer one comes first, as the environment may list them.
+  const env = { ...process.env, INNER_TOKEN: "inner-token", OUTER_SECRET: long, PANEL_PRIVATE_KEY: key, SHORT_PASSWORD: "short1" }
+  const error: Error = await npm(["run", "fail"], { cwd: root, env, minutes: 2 }).then(() => new Error("npm passed"), (problem: Error) => problem)
+  expect(error.message).toContain("npm run failed")
+  expect(error.message).toContain("[hidden]")
+  for (const part of ["key-line-", "END PRIVATE KEY", "outer-secret", "-inside"]) expect(error.message).not.toContain(part)
+  // Too short to hide without hiding ordinary words too, as docs/deployment.md says.
+  expect(hideValues("short1 and more", ["short1"])).toBe("short1 and more")
+  expect(hideValues("a outer-secret-value-with-inner-token-inside b", ["inner-token", long])).toBe("a [hidden] b")
 })
 
 test("node_modules and .next go aside for a build and come back after a failed one, even after a kill halfway", () => {

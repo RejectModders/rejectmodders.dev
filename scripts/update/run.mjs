@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { filesIn, gitHub } from "./github.mjs"
-import { backUp, dropAside, keeper, npm, plainPath, putBack, readState, restore, secretName, setAside, sizeOf, writeRelease, writeState } from "./install.mjs"
+import { backUp, dropAside, hideValues, keeper, npm, plainPath, putBack, readState, restore, secretName, setAside, sizeOf, writeRelease, writeState } from "./install.mjs"
 import { isNewer, parseVersion, printable } from "./tag.mjs"
 
 const minute = 60_000
@@ -150,7 +150,7 @@ export async function readSettings(root) {
  * @typedef {{
  *   installed: Installed | null,
  *   phase: "idle" | "swapping" | "installing" | "restoring",
- *   swap: { from: Installed, to: string, added: string[], touched?: boolean } | null,
+ *   swap: { from: Installed, to: string, added: string[], touched?: boolean, builtBack?: boolean } | null,
  *   starts: number[],
  *   failed: string[],
  *   held: Record<string, { until: number, tries: number }>,
@@ -180,11 +180,7 @@ export async function readSettings(root) {
  */
 export async function run({ root, api, repo, token, secrets = [], galleryDir, env = process.env, now = Date.now, log = console.log, free = freeBytes, key }) {
   /** @param {string} text */
-  const hide = (text) => {
-    let out = token ? text.replaceAll(token, "[token]") : text
-    for (const secret of secrets) if (secret.length >= 8) out = out.replaceAll(secret, "[hidden]")
-    return out
-  }
+  const hide = (text) => hideValues(text, [token, ...secrets])
   // npm's output goes on indented lines, so nothing it prints can pass for a line of ours.
   const say = (/** @type {string} */ line) => log(`[update] ${hide(line).split("\n").map(printable).join("\n  ")}`)
   /** What the state file (and so the admin) keeps of a result: its first line and the last two of any output, cleaned and short. @param {string} text */
@@ -275,9 +271,13 @@ export async function run({ root, api, repo, token, secrets = [], galleryDir, en
         state.phase = "restoring"
         save()
       }
+      // node_modules and .next first: if the files cannot come back (a full disk), the old build still starts while every start tries again.
+      if (swap.builtBack === undefined) {
+        swap.builtBack = putBack(root)
+        save()
+      }
       restore(root, swap.added, keep)
-      const whole = putBack(root)
-      Object.assign(state, { installed: swap.from, swap: null, starts: [], phase: "idle", needsBuild: Boolean(state.needsBuild || (swap.touched && !whole)) })
+      Object.assign(state, { installed: swap.from, swap: null, starts: [], phase: "idle", needsBuild: Boolean(state.needsBuild || (swap.touched && !swap.builtBack)) })
       save()
       say(`put the files of ${swap.from.tag} back and ${marked}`)
     }
