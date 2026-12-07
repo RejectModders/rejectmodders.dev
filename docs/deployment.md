@@ -97,13 +97,25 @@ A failed tag is skipped from then on. To try it again, remove it from `"failed"`
 
 1. Install the first release that has the updater by hand (Unarchive, as before).
 2. Change the startup line in the panel to the one above.
-3. Make sure crash detection is on for the server, so Wings restarts the site after a crash.
+3. Make sure crash detection is on for the server, so Wings restarts the site after a crash. The admin's **Restart and update** depends on it (see below).
 4. Allow the hidden `.update/` folder in the site folder (the old files and the download, about 20 MB).
 5. On GitHub, add a ruleset for `v*` tags (only you may create, move or delete them) and turn on immutable releases.
 
 From then on a release is: the version pull request, `git tag -s v<version>` on main, push the tag, publish the release. The release tag check fails the tag if it is not signed with the release key or not on main. The zip is optional.
 
 The signing key is the anchor. It can only change in a release signed by the old key, which brings the new `release-key.pem`.
+
+### Restart and update from the admin
+
+The Security panel of the admin shows the version running, GitHub's latest release and whether it passes the checks above up to the download (version, signed tag, on main; nothing is downloaded and npm audit is not run), and what the last start recorded in `.update/state.json`. The check runs at most every ten minutes and the page never waits more than a few seconds for it. GitHub is only asked when the site started through the startup line above, which the panel tells from a `lastCheck` in the state file written shortly before the process started.
+
+**Restart and update** asks for the code from the authenticator app (the password when the second factor is off), then ends the process with exit code 75 once the answer is sent. Nothing else happens there: the startup line runs again, and `scripts/update.mjs` installs whatever passes every check, exactly as at any other start. The request names no version, address or file, so a stolen session can at most take the site down for a few minutes; it cannot choose what runs. One restart per ten minutes is allowed, recorded in `.update/restart.json` so it holds across the restart. Each one logs an `admin.update-restart` line.
+
+The site only comes back if Wings starts it again:
+
+- **Crash detection must be on** for the server in the panel. Wings treats any exit code other than 0 as a crash, so 75 counts; with crash detection off the site stays stopped until you press Start.
+- Wings sets no number of restarts. It restarts after every crash unless the previous crash was less than 60 seconds earlier (`crash_detection.timeout` in the node's Wings `config.yml`, 60 by default); then it leaves the server stopped. Restarts from the admin are at least ten minutes apart, but a new release that crashes at once twice in a row is: Wings then stops trying. Press Start in the panel; the third start within 15 minutes of the install puts the old version back.
+- The site is down while the start checks, installs and builds: a few minutes, about as long as a build by hand. Every session ends, so sign in again afterwards.
 
 ## Check it
 

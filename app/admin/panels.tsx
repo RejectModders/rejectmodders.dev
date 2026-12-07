@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import type { Attempt } from "@/lib/admin/auth"
+import type { ReleaseCheck, UpdateInfo } from "@/lib/admin/update"
 import type { Post } from "@/lib/gallery/posts"
 import type { Settings, SiteSettings } from "@/lib/gallery/settings"
 
@@ -157,7 +158,91 @@ function Writing({ csrf, initial }: { csrf: string; initial: Post[] }) {
 
 const OUTCOME = { "signed in": "Signed in", wrong: "Wrong password or code" }
 
-function Security({ csrf, attempts }: { csrf: string; attempts: Attempt[] }) {
+function releaseText(release: ReleaseCheck | null) {
+  if (!release) return "Not checked, since this start did not run the updater."
+  switch (release.state) {
+    case "unknown":
+      return "Could not check."
+    case "none":
+      return "There is no release on GitHub."
+    case "current":
+      return `${release.tag}, not newer than the version running.`
+    case "failed":
+      return `${release.tag}, which failed to install before and is skipped.`
+    case "passes":
+      return `${release.tag} passes the checks. A restart installs it if the download, the file check and npm audit pass too.`
+    case "refused":
+      return `${release.tag} does not pass: ${release.reason}`
+  }
+}
+
+/** The running version, what GitHub offers, the last start's result, and Restart and update. */
+function Update({ csrf, info, totp }: { csrf: string; info: UpdateInfo; totp: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    opener.current?.focus()
+  }
+  async function restart(e: FormEvent<HTMLFormElement>) {
+    const secret = form(e).get("secret")
+    setBusy(true)
+    setMessage("")
+    const res = await fetch("/admin/update", { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(totp ? { code: secret } : { password: secret }) }).catch(() => null)
+    if (res?.status === 401) return location.reload()
+    const body = await res?.json().catch(() => null)
+    setBusy(false)
+    if (res?.ok) close()
+    setMessage(res?.ok ? "Restarting now. The site is down for a few minutes while it checks, installs and builds. Then reload this page and sign in again." : (body?.error ?? "The server could not be reached."))
+  }
+  return (
+    <div className="admin-update">
+      <h3 id="p-update">Updates</h3>
+      <dl className="admin-facts">
+        <dt>Running</dt>
+        <dd>{info.running}</dd>
+        <dt>Latest release</dt>
+        <dd>{releaseText(info.release)}</dd>
+        <dt>Installed by the updater</dt>
+        <dd>{info.installed ?? "Nothing yet"}</dd>
+        <dt>Last start</dt>
+        <dd>{info.lastCheck ? <><time dateTime={info.lastCheck.at}>{info.lastCheck.at.slice(0, 16).replace("T", " ")} UTC</time>: {info.lastCheck.result}</> : "No record"}</dd>
+        <dt>Failed releases</dt>
+        <dd>{info.failed.join(", ") || "None"}</dd>
+      </dl>
+      <p className="muted">The check here asks GitHub for the version, the tag signature against the release key and whether the commit is on main, at most every ten minutes. It downloads nothing. The download, the file check and npm audit run at the restart.</p>
+      {!info.started && <p className="admin-warn">This start did not go through the updater (no recent record in .update/state.json), so the button would only restart the site. Change the startup line first, as docs/deployment.md says.</p>}
+      <button ref={opener} type="button" className="btn" aria-expanded={open} aria-controls="restart-confirm" onClick={() => (open ? close() : setOpen(true))}>
+        Restart and update
+      </button>
+      {open && (
+        <form id="restart-confirm" method="post" className="admin-form admin-confirm" onSubmit={restart} aria-describedby="restart-what">
+          <p id="restart-what">The site goes down for a few minutes while the restart checks, installs and builds a newer release, or only starts again if there is none. It comes back only if crash detection is on in the panel. You will need to sign in again.</p>
+          {totp ? (
+            <label>
+              Code from your authenticator app
+              <input className="input" name="secret" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus />
+            </label>
+          ) : (
+            <label>
+              Password
+              <input className="input" type="password" name="secret" autoComplete="current-password" maxLength={1024} required autoFocus />
+            </label>
+          )}
+          <div className="admin-row">
+            <button type="submit" className="btn btn-primary" disabled={busy}>Restart now</button>
+            <button type="button" className="btn" onClick={close}>Cancel</button>
+          </div>
+        </form>
+      )}
+      <p role="status" className="admin-note">{message}</p>
+    </div>
+  )
+}
+
+function Security({ csrf, attempts, update, totp }: { csrf: string; attempts: Attempt[]; update: UpdateInfo; totp: boolean }) {
   const [message, setMessage] = useState("")
   async function everywhere() {
     if (!confirm("Sign out every browser, this one included?")) return
@@ -197,18 +282,19 @@ function Security({ csrf, attempts }: { csrf: string; attempts: Attempt[] }) {
       </div>
       <p className="muted">The backup is one .tar.gz with every photo, the album index, these settings and the posts. Windows opens it in File Explorer.</p>
       <p role="status" className="admin-note">{message}</p>
+      <Update csrf={csrf} info={update} totp={totp} />
     </section>
   )
 }
 
-export function Panels({ csrf, saved, shown, posts, attempts }: { csrf: string; saved: Settings; shown: SiteSettings; posts: Post[]; attempts: Attempt[] }) {
+export function Panels({ csrf, saved, shown, posts, attempts, update, totp }: { csrf: string; saved: Settings; shown: SiteSettings; posts: Post[]; attempts: Attempt[]; update: UpdateInfo; totp: boolean }) {
   return (
     <div className="admin-panels">
       <Status csrf={csrf} shown={shown} />
       <Announcement csrf={csrf} saved={saved.announcement} />
       <Music csrf={csrf} shown={shown} />
       <Writing csrf={csrf} initial={posts} />
-      <Security csrf={csrf} attempts={attempts} />
+      <Security csrf={csrf} attempts={attempts} update={update} totp={totp} />
     </div>
   )
 }

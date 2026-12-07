@@ -204,6 +204,18 @@ from it.
   code. Requests the limiter refuses are only logged, so a flood cannot push
   real attempts off the list. **Sign out everywhere** ends every session, this
   one included.
+- **Updates** (in the Security panel). The version running, GitHub's latest
+  release and whether it passes the updater's checks short of the download
+  (checked at most every ten minutes; "Could not check" when GitHub does not
+  answer within a few seconds), and the last start's record: the tag the
+  updater installed, its last result and any failed tags. **Restart and
+  update** asks for your authenticator code again (your password when the
+  second factor is off), with the same limits as sign in, and restarts the
+  site so the startup line installs a release that passes. The site is down
+  for a few minutes and every session ends. One restart per ten minutes.
+  Crash detection must be on in the panel, or the site stays stopped; see
+  "Restart and update from the admin" in docs/deployment.md. Without the
+  updater's startup line the panel says so, and the button only restarts.
 
 Every stored value is checked for type and length when it is saved and again
 when it is read, so a hand edited file can only fall back to the defaults.

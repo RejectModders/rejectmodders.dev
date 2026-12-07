@@ -15,6 +15,9 @@ import { tarLimits, unpackTarball } from "./tarball.mjs"
 
 const sha40 = /^[0-9a-f]{40}$/
 
+/** Where releases come from, for the start and for the admin's check. */
+export const releaseSource = { api: "https://api.github.com", repo: "RejectModders/rejectmodders.dev" }
+
 /**
  * Every file and link under dir, as paths relative to it with forward
  * slashes. A link is listed as itself and never followed.
@@ -39,7 +42,8 @@ function contentOf(path) {
     throw error
   }
   try {
-    return readFileSync(fd)
+    // The comment keeps the admin's build (which imports this file for the check) from tracing the whole folder.
+    return readFileSync(/* turbopackIgnore: true */ fd)
   } finally {
     closeSync(fd)
   }

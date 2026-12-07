@@ -5,6 +5,7 @@ import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import { COOKIE, csrfToken, readSession, recentAttempts } from "@/lib/admin/auth"
+import { updateInfo } from "@/lib/admin/update"
 import { adminConfig } from "@/lib/gallery/config"
 import { readPosts } from "@/lib/gallery/posts"
 import { readSettings, view } from "@/lib/gallery/settings"
@@ -27,11 +28,11 @@ export default async function AdminPage() {
   const nonce = readSession(config.secret, jar.get(COOKIE)?.value)
   if (!nonce) return <main className="admin"><SignIn totp={Boolean(config.totp)} /></main>
   const csrf = csrfToken(config.secret, nonce)
-  const [index, saved, posts] = await Promise.all([readIndex(config.dir), readSettings(config.dir), readPosts(config.dir)])
+  const [index, saved, posts, update] = await Promise.all([readIndex(config.dir), readSettings(config.dir), readPosts(config.dir), updateInfo()])
   return (
     <main className="admin">
       <Admin csrf={csrf} initial={index}>
-        <Panels csrf={csrf} saved={saved} shown={view(saved)} posts={posts} attempts={recentAttempts()} />
+        <Panels csrf={csrf} saved={saved} shown={view(saved)} posts={posts} attempts={recentAttempts()} update={update} totp={Boolean(config.totp)} />
       </Admin>
     </main>
   )

@@ -55,8 +55,20 @@
 .admin-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .admin-table th, .admin-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .admin select.input { width: auto; flex: 1; min-width: 0; }
+/* Updates, at the foot of the Security panel. */
+.admin-update { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.admin-update h3 { font: 600 16px/1.3 var(--font-ui); margin-bottom: 10px; }
+.admin-update > p { margin-bottom: 12px; }
+.admin-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin-bottom: 12px; font-size: 14px; }
+.admin-facts dt { color: var(--text-2); }
+.admin-facts dd { overflow-wrap: anywhere; }
+.admin-warn { padding: 8px 12px; font-size: 14px; border-left: 3px solid var(--accent); background: var(--surface-2); }
+.admin-confirm { max-width: 480px; margin: 12px 0 8px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.admin-confirm .admin-row { margin: 0; }
 @media (max-width: 760px) {
   .admin-panels { gap: 16px; margin-top: 16px; }
   .admin-panel { padding: 12px; }
   .admin-check input { width: 24px; height: 24px; }
+  .admin-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .admin-facts dd { margin-bottom: 8px; }
 }

@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseEnv } from "node:util"
+import { releaseSource } from "./update/github.mjs"
 import { run } from "./update/run.mjs"
 import { readReleaseKey } from "./update/tag.mjs"
 
@@ -35,8 +36,7 @@ const token = settings.GITHUB_TOKEN || undefined
 try {
   await run({
     root,
-    api: "https://api.github.com",
-    repo: "RejectModders/rejectmodders.dev",
+    ...releaseSource,
     token,
     galleryDir: settings.GALLERY_DIR || undefined,
     key: readReleaseKey(join(root, "scripts", "update", "release-key.pem")),

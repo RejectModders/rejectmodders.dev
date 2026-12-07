@@ -256,7 +256,7 @@ async function unpackEntries(source, dir, limits) {
     if (unpacked > limits.unpackedBytes) throw new Error(`The download unpacks to more than ${limits.unpackedBytes / megabyte} MB.`)
     await mkdir(dirname(target), { recursive: true })
     const mode = octal(header, 100, 8)
-    const handle = await open(target, "w", Number.isNaN(mode) || !(mode & 0o111) ? 0o644 : 0o755)
+    const handle = await open(/* turbopackIgnore: true */ target, "w", Number.isNaN(mode) || !(mode & 0o111) ? 0o644 : 0o755)
     try {
       for (let left = size; left > 0; ) {
         const piece = await reader.take(Math.min(left, pieceBytes))
