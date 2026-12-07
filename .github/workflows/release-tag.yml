@@ -1,8 +1,13 @@
 name: Release tag check
 
+# Two checks: a pushed tag must match the version in package.json, and no release
+# may stand while a high or critical advisory is open in the lockfile it was
+# tagged with. A release that fails the second check goes back to a draft.
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -10,6 +15,7 @@ permissions:
 jobs:
   version:
     name: Tag matches package.json
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -26,3 +32,33 @@ jobs:
             echo "::error::Tag $TAG does not match package.json ($want) and package-lock.json ($lock)."
             exit 1
           fi
+
+  audit:
+    name: No high or critical advisory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Reads the lockfile, so nothing is installed.
+      - run: npm audit --package-lock-only --audit-level=high
+
+  hold:
+    name: Hold a release that fails
+    needs: audit
+    if: ${{ always() && github.event_name == 'release' && needs.audit.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Turn the release back into a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: gh release edit "$TAG" --repo "$REPO" --draft
