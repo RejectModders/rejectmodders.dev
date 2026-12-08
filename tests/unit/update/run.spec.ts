@@ -650,6 +650,23 @@ test("settings are read as the site reads them, and npm gets none of the .env va
   expect(settings.note).toBe("")
 })
 
+test("the first start, before any packages are installed, says so and reads .env on the next one", () => {
+  root = mkdtempSync(join(tmpdir(), "update-run-"))
+  // The updater alone in a folder with no node_modules above it, as on the server before the first install.
+  const copy = join(root, "scripts", "update")
+  mkdirSync(copy, { recursive: true })
+  for (const name of readdirSync(join("scripts", "update"))) copyFileSync(join("scripts", "update", name), join(copy, name))
+  write(join(root, ".env"), "GALLERY_DIR=/srv/photos\n")
+  const script = `import { readSettings } from ${JSON.stringify(pathToFileURL(join(copy, "run.mjs")).href)}
+    console.log(JSON.stringify(await readSettings(${JSON.stringify(root)})))`
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env: cleanEnv(), encoding: "utf8" })
+  expect(child.status, child.stderr).toBe(0)
+  const { note, galleryDir } = JSON.parse(child.stdout)
+  expect(note).toMatch(/^first start, the packages are not installed yet/)
+  expect(note).not.toMatch(/could not|Cannot find/)
+  expect(galleryDir).toBeUndefined()
+})
+
 test("a damaged updater still lets the site start", () => {
   root = mkdtempSync(join(tmpdir(), "update-run-"))
   for (const name of ["update.mjs", "update/github.mjs", "update/tag.mjs", "update/tarball.mjs", "update/install.mjs"]) {
