@@ -140,7 +140,11 @@ export async function readSettings(root) {
     combined = loaded.combinedEnv
     secrets = Object.entries(loaded.parsedEnv ?? {}).flatMap(([name, value]) => (secretName.test(name) && value ? [value] : []))
   } catch (error) {
-    note = `could not read the .env files (${reason(error)}), so only the environment counts`
+    // No node_modules yet is the first start after unpacking a release: say so plainly, and that the next start reads .env.
+    note =
+      /** @type {{ code?: string }} */ (error).code === "ERR_MODULE_NOT_FOUND"
+        ? "first start, the packages are not installed yet, so the .env files are not read this time (only the environment); the next start reads them"
+        : `could not read the .env files (${reason(error)}), so only the environment counts`
   }
   return { env, token: combined.GITHUB_TOKEN || undefined, galleryDir: combined.GALLERY_DIR?.trim() || undefined, secrets, note }
 }
