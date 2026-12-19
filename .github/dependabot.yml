@@ -11,6 +11,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # From Playwright 1.65 the click in tests/e2e/shells.spec.ts:400 waits on an
+      # "inert" element and times out. Held at 1.62 (patches still come) until January.
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
