@@ -4,7 +4,10 @@
 // The site has no server actions, and Next.js writes a stack trace to the log for every unknown
 // action id it is sent. Next.js also treats a form upload to a page, or an empty next-action
 // header, as a possible action. Pages answer those with a plain 404 before it gets that far.
-// The admin's own routes and the API are left out: the photo upload is a real form upload.
+//
+// Left out are the addresses that never answer with a page, above all the photo upload, which is a
+// real form upload. They are named one by one: an unknown address beside them (/admin/typo) opens
+// the 404 page, and that needs a nonce like any other.
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { cspHeader } from "./lib/headers"
@@ -23,4 +26,4 @@ export function proxy(request: NextRequest) {
   return response
 }
 
-export const config = { matcher: ["/admin", "/((?!(?:admin|api|_next|media)(?:/|$)).*)"] }
+export const config = { matcher: "/((?!(?:admin/(?:backup|gallery|posts|session|settings|update|upload)|api/(?:csp-report|status)|media/[^/]+|_next/static/.+)$).*)" }

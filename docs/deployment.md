@@ -16,7 +16,7 @@ Everything is optional. Set these where the service gets its environment, or in 
 | Variable | What it does |
 |---|---|
 | `GITHUB_TOKEN` | A fine grained token with public read access only, for a higher GitHub rate limit on the Activity page. |
-| `CF_ANALYTICS_TOKEN` | Optional. Counts visits with Cloudflare Web Analytics: in Cloudflare add the site with the manual JavaScript snippet (not automatic setup) and copy its token. Set it for the build too. The Privacy page and security policy change with it. |
+| `CF_ANALYTICS_TOKEN` | Optional. Counts visits with Cloudflare Web Analytics: in Cloudflare add the site with the manual JavaScript snippet (not automatic setup) and copy its token. The Privacy page and security policy change with it. |
 | `GALLERY_DIR` | Absolute folder where photos are kept, somewhere updates do not delete. It may be a subfolder of the app folder; see [admin.md](admin.md). Without it Photos is empty and the admin is off. |
 | `ADMIN_PASSWORD_HASH` | From `npm run admin:hash`. |
 | `ADMIN_SESSION_SECRET` | From `npm run admin:hash`. |

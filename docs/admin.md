@@ -231,5 +231,6 @@ change shows at once. The security policy needs this: each page view gets its
 own nonce, the random value its scripts must carry. The build does not read
 the folder.
 
-If Cloudflare is set to cache HTML (a "Cache Everything" rule), purge it after
-a change, or the old page stays until the rule's time runs out.
+Never let Cloudflare cache the pages (a "Cache Everything" rule that covers
+HTML). Every visitor would get the same nonce, which undoes the protection,
+and changes would not show until the rule's time runs out.

@@ -369,7 +369,7 @@ test("status, announcement and playlist reach the pages after a save, and the de
   expect((await set({ op: "announcement", on: false, text: "New post is up", href: "" })).status()).toBe(200)
   expect((await set({ op: "status", open: true, line: "", now: profile.now })).status()).toBe(200)
   expect((await set({ op: "playlist", url: playlist.href, name: playlist.name })).status()).toBe(200)
-  // Only the window's content is compared: the rest carries the render's own payload and differs between build time and run time.
+  // Only the window's content is compared: the rest carries each view's own nonce.
   const content = (html: string) => html.slice(html.indexOf("<main"), html.lastIndexOf("</main>"))
   expect(content(before)).toContain(profile.now[0].slice(0, 12))
   expect(content(await (await request.get("/about")).text())).toBe(content(before))

@@ -3,7 +3,7 @@ import { expect, live, test } from "./helpers"
 const nonceOf = (policy: string) => /script-src [^;]*'nonce-([^']+)'/.exec(policy)?.[1]
 
 test("every page view gets its own nonce, and every script that runs carries it", async ({ request }) => {
-  for (const path of ["/", "/security", "/terminal", "/projects/vulnradar", "/photos", "/no/such/file", "/admin"]) {
+  for (const path of ["/", "/security", "/terminal", "/projects/vulnradar", "/photos", "/no/such/file", "/admin", "/admin/typo", "/api", "/api/nothing", "/media", "/media/x/y", "/_next/x"]) {
     const seen = new Set<string>()
     for (let view = 0; view < 2; view++) {
       // A visitor's own headers must not choose the nonce.
@@ -14,7 +14,7 @@ test("every page view gets its own nonce, and every script that runs carries it"
       const nonce = nonceOf(policies[0].value)
       expect(nonce, path).toMatch(/^[0-9a-f-]{36}$/)
       seen.add(nonce!)
-      const scripts = [...(await res.text()).matchAll(/<script\b([^>]*)>/g)].map((m) => m[1]).filter((attributes) => !attributes.includes("application/ld+json"))
+      const scripts = [...(await res.text()).matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1]).filter((attributes) => !attributes.includes("application/ld+json"))
       expect(scripts.length, path).toBeGreaterThan(3)
       for (const attributes of scripts) expect(attributes, path).toContain(`nonce="${nonce}"`)
     }

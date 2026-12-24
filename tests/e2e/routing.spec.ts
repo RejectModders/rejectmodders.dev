@@ -136,7 +136,7 @@ test.describe("a URL is a window", () => {
 
   test("unknown paths open a 404 window inside the shell", async ({ page, request }) => {
     expect((await request.get("/no/such/file")).status()).toBe(404)
-    expect((await request.get("/projects/not-a-project")).status()).toBe(404)
+    for (const path of ["/projects/not-one", "/ventures/not-one", "/games/not-one", "/files/not/one"]) expect((await request.get(path)).status(), path).toBe(404)
     await page.goto("/no/such/file")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("No such file")
     await expect(page.locator(".status")).toBeVisible()
