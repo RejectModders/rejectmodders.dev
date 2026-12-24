@@ -12,7 +12,7 @@ import { bootLog } from "@/os/shell/boot-log"
 import type { FsNode } from "@/os/term/fs"
 import { commands } from "@/os/term/shell"
 import { offTheClock, view, type SiteSettings } from "./gallery/settings"
-import { securityHeaders } from "./headers"
+import { NONCE_EXAMPLE, securityHeaders } from "./headers"
 import { apps, findRoute, friends, getGame, getProject, getVenture, vfs, type VfsNode } from "./registry"
 import { OS_NAME, OS_VERSION } from "./site"
 
@@ -67,7 +67,7 @@ ${s.line}`, "", hire.summary, "", bullets(hire.roles), "", "## Done so far", bul
     "/friends": () => text("# Friends", "", ...friends.map((f) => `${f.name}${f.isGF ? " (my girlfriend)" : ""}${f.website ? `  ${f.website}` : f.github ? `  ${f.github}` : ""}`)),
     "/activity": () => text("Recent public activity is fetched by the Activity app.", "Run: open activity.log"),
     "/system": () => text(`NAME="${OS_NAME}"`, `VERSION="${OS_VERSION}"`, "ID=rejectos", `PRETTY_NAME="${OS_NAME} ${OS_VERSION}"`, `HOME_URL="${profile.links.site}"`),
-    "/security": () => text(...securityHeaders(false).map((h) => `${h.key}: ${h.value}`)),
+    "/security": () => text(...securityHeaders(false, NONCE_EXAMPLE).map((h) => `${h.key}: ${h.value}`)),
   }
   const made = pages[href]
   if (made) return made()

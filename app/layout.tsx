@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google"
+import { headers } from "next/headers"
 import type { ReactNode } from "react"
 import { SITE_URL } from "@/lib/site"
 import { headScript } from "@/os/head-script"
@@ -32,11 +33,14 @@ export const viewport: Viewport = {
   ],
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Set by proxy.ts. Reading it also makes every page render per visit, which a nonce needs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: headScript }} />
+        {/* Browsers hide a nonce from scripts, so React would see a difference that is not one. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: headScript }} />
       </head>
       <body>{children}</body>
     </html>

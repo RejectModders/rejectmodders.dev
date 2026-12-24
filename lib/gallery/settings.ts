@@ -132,7 +132,7 @@ export function saveSettings(dir: string, edit: SettingsEdit): Promise<Settings>
   })
 }
 
-/** What the public pages show. Read at build time and again whenever a save revalidates the pages. */
+/** What the public pages show. Read on every visit. */
 export async function siteSettings() {
   const dir = galleryDir()
   let s: Settings = {}

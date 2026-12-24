@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Ext, Header } from "@/components/content"
 import { EmailLink } from "@/components/email"
 import { profile } from "@/content/profile"
-import { csp, securityHeaders } from "@/lib/headers"
+import { csp, NONCE_EXAMPLE, securityHeaders } from "@/lib/headers"
 import { pageMetadata } from "@/lib/seo"
 import { AppWindow } from "@/os/app-window"
 
@@ -40,7 +40,7 @@ export default function Security() {
             <table className="table">
               <thead><tr><th scope="col">Directive</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
               <tbody>
-                {csp(false).map((d) => (
+                {csp(false, NONCE_EXAMPLE).map((d) => (
                   <tr key={d.name}>
                     <th scope="row"><span className="code">{d.name}</span></th>
                     <td><code className="code">{d.value || "(on)"}</code></td>
@@ -51,8 +51,7 @@ export default function Security() {
             </table>
           </div>
           <p className="muted" style={{ marginTop: 12 }}>
-            One honest gap: scripts still allow inline code, which a stricter policy would not. That is the price of
-            static pages on this framework, and it is on the list to tighten.
+            One honest gap: styles still allow inline code, because window positions are inline styles. Scripts do not.
           </p>
         </section>
         <section aria-labelledby="h-report">

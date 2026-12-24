@@ -325,12 +325,12 @@ test("the new admin actions refuse a missing session, another origin, a missing 
   await fresh.dispose()
 })
 
-test("status, announcement and playlist reach the static pages after a save, and the defaults come back", async ({ request, page, errors }) => {
+test("status, announcement and playlist reach the pages after a save, and the defaults come back", async ({ request, page, errors }) => {
   void errors
   const { headers } = await signIn(request)
   const set = (data: object) => post(request, "/admin/settings", headers, data)
-  // The pages stay prerendered and served from the server's cache.
-  for (const path of ["/", "/about", "/hire", "/terminal", "/music"]) expect((await request.get(path)).headers()["x-nextjs-cache"], path).toBeTruthy()
+  // Each page carries its own nonce, so no cache may keep one and hand it to somebody else.
+  for (const path of ["/", "/about", "/hire", "/terminal", "/music"]) expect((await request.get(path)).headers()["cache-control"], path).toMatch(/private.*no-store/)
   const before = await (await request.get("/about")).text()
 
   expect((await set({ op: "status", open: false, line: "Back in January <b>bold</b>", now: ["Writing a book", "Fixing the boiler"] })).status()).toBe(200)
@@ -352,7 +352,6 @@ test("status, announcement and playlist reach the static pages after a save, and
   const music = await (await request.get("/music")).text()
   expect(music).toContain("Late Nights")
   expect(music).toContain(`https://open.spotify.com/embed/playlist/${SPOTIFY_ID}`)
-  expect((await request.get("/music")).headers()["x-nextjs-cache"]).toBe("HIT")
 
   // Announcement: once per browser session, with its https link.
   expect((await set({ op: "announcement", on: true, text: "New post is up", href: "https://example.com/post" })).status()).toBe(200)
@@ -370,7 +369,7 @@ test("status, announcement and playlist reach the static pages after a save, and
   expect((await set({ op: "announcement", on: false, text: "New post is up", href: "" })).status()).toBe(200)
   expect((await set({ op: "status", open: true, line: "", now: profile.now })).status()).toBe(200)
   expect((await set({ op: "playlist", url: playlist.href, name: playlist.name })).status()).toBe(200)
-  // Only the window's content is compared: the rest carries the render's own payload and differs between build time and run time.
+  // Only the window's content is compared: the rest carries each view's own nonce.
   const content = (html: string) => html.slice(html.indexOf("<main"), html.lastIndexOf("</main>"))
   expect(content(before)).toContain(profile.now[0].slice(0, 12))
   expect(content(await (await request.get("/about")).text())).toBe(content(before))

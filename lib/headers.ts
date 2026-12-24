@@ -1,6 +1,6 @@
-// Security headers for every response. next.config.ts sends these and the
-// Posture app explains them, from this one list, so the page cannot drift
-// from what the server actually sends.
+// Security headers for every response. next.config.ts sends these, proxy.ts
+// adds each page's nonce to the policy, and the Posture app explains them, from
+// this one list, so the page cannot drift from what the server actually sends.
 import { analyticsToken } from "./analytics"
 import { SITE_URL } from "./site"
 
@@ -10,13 +10,17 @@ export interface CspDirective {
   why: string
 }
 
-export function csp(dev: boolean, analytics = Boolean(analyticsToken())): CspDirective[] {
+/** What the Posture app and the terminal show in place of a real nonce. */
+export const NONCE_EXAMPLE = "new-for-every-page"
+
+/** Without a nonce no inline script runs at all, which is right for everything that is not a page. */
+export function csp(dev: boolean, nonce?: string, analytics = Boolean(analyticsToken())): CspDirective[] {
   return [
     { name: "default-src", value: "'self'", why: "Anything not listed below may only come from this site." },
     {
       name: "script-src",
-      value: `${dev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'"}${analytics ? " https://static.cloudflareinsights.com" : ""}`,
-      why: `Scripts come from this site${analytics ? ", plus Cloudflare's visit counter" : ""}. Inline scripts are allowed because static pages carry the framework's inline data and the theme script; nonces would force every page to render per request.`,
+      value: `'self'${nonce ? ` 'nonce-${nonce}'` : ""}${dev ? " 'unsafe-eval'" : ""}${analytics ? " https://static.cloudflareinsights.com" : ""}`,
+      why: `Scripts come from this site${analytics ? ", plus Cloudflare's visit counter" : ""}. An inline script only runs if it carries the nonce, a random value made for each page view, so injected code does not run.`,
     },
     { name: "style-src", value: "'self' 'unsafe-inline'", why: "Styles come from this site; inline styles hold window positions." },
     { name: "font-src", value: "'self'", why: "Fonts are served from this site, not from a font CDN." },
@@ -42,11 +46,13 @@ export interface Header {
   why: string
 }
 
-export function securityHeaders(dev: boolean): Header[] {
+export const cspHeader = (dev: boolean, nonce?: string) => csp(dev, nonce).map((d) => `${d.name}${d.value ? ` ${d.value}` : ""}`).join("; ")
+
+export function securityHeaders(dev: boolean, nonce?: string): Header[] {
   return [
     {
       key: "Content-Security-Policy",
-      value: csp(dev).map((d) => `${d.name}${d.value ? ` ${d.value}` : ""}`).join("; "),
+      value: cspHeader(dev, nonce),
       why: "Limits where scripts, styles, images and connections may come from. Each directive is explained below.",
     },
     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload", why: "Browsers only ever use https here, for a year, including subdomains." },

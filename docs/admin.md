@@ -36,7 +36,7 @@ similar):
 
 | Variable | Value |
 | --- | --- |
-| `GALLERY_DIR` | Absolute path, for example `/srv/rejectmodders/gallery`, or `/home/container/gallery` inside the site folder. Created on the first save. Also set it for `npm run build` (section 9). |
+| `GALLERY_DIR` | Absolute path, for example `/srv/rejectmodders/gallery`, or `/home/container/gallery` inside the site folder. Created on the first save. |
 | `ADMIN_PASSWORD_HASH` | From step 1. |
 | `ADMIN_SESSION_SECRET` | From step 1. |
 | `ADMIN_TOTP_SECRET` | Optional, from `--totp`. |
@@ -226,17 +226,11 @@ With nothing saved, every page reads exactly as the code in `content/` says.
 
 ### How pages pick up a change
 
-Home, About, Hire, Music, Terminal and the desktop are prerendered by `next
-build` and served from the server's cache, as before. A save in the admin
-marks them stale (`revalidatePath`), and the next visit renders them again
-with the new values, so a change shows at once. Photos and Writing pages read
-the folder on every request.
+Every page is rendered on each visit and reads the saved files then, so a
+change shows at once. The security policy needs this: each page view gets its
+own nonce, the random value its scripts must carry. The build does not read
+the folder.
 
-Because the build renders those pages too, run it with `GALLERY_DIR` set to
-the same folder, for example `GALLERY_DIR=/srv/rejectmodders/gallery npm run
-build`. A build without it bakes in the defaults until the next save in the
-admin. The server cache lives in `.next/`, so a running site keeps saved
-changes across restarts.
-
-If Cloudflare is set to cache HTML (a "Cache Everything" rule), purge it after
-a change, or the old page stays until the rule's time runs out.
+Never let Cloudflare cache the pages (a "Cache Everything" rule that covers
+HTML). Every visitor would get the same nonce, which undoes the protection,
+and changes would not show until the rule's time runs out.

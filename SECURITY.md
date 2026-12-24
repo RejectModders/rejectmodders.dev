@@ -25,4 +25,4 @@ Of most interest: the owner's admin sign in and photo uploads, anything that let
 
 ## Not a problem by itself
 
-The lock screen has no password, the kernel panic is a joke, and the hidden entries to the admin sign in are only for fun: the password is what protects it. `script-src` allows inline scripts so that pages can be built ahead of time; a report needs a way to inject one.
+The lock screen has no password, the kernel panic is a joke, and the hidden entries to the admin sign in are only for fun: the password is what protects it. `style-src` allows inline styles because window positions are inline styles; a report needs a way to inject one that does harm.

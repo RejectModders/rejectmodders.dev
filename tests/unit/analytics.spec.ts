@@ -8,8 +8,8 @@ test("only a well formed token turns analytics on", () => {
 })
 
 test("the security policy allows Cloudflare only when analytics is on", () => {
-  const policy = (on: boolean) => csp(false, on).map((d) => `${d.name} ${d.value}`).join("; ")
+  const policy = (on: boolean) => csp(false, "abc", on).map((d) => `${d.name} ${d.value}`).join("; ")
   expect(policy(false)).not.toContain("cloudflareinsights")
-  expect(policy(true)).toContain("script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com;")
+  expect(policy(true)).toContain("script-src 'self' 'nonce-abc' https://static.cloudflareinsights.com;")
   expect(policy(true)).toContain("https://en.wikipedia.org https://cloudflareinsights.com;")
 })
