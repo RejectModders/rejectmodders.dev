@@ -35,7 +35,7 @@ version=v2.0.1
 git clone --depth 1 --branch "$version" https://github.com/RejectModders/rejectmodders.dev.git "releases/$version"
 cd "releases/$version"
 npm ci                      # building needs the development packages
-GALLERY_DIR=/srv/rejectmodders/gallery npm run build   # the same folder as the service, see docs/admin.md section 9
+npm run build
 npm prune --omit=dev        # production keeps only what it runs
 cd ../..
 ln -sfn "releases/$version" current

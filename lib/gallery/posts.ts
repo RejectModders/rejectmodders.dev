@@ -117,7 +117,7 @@ export function savePosts(dir: string, edit: PostEdit): Promise<Post[]> {
   })
 }
 
-// shortcut: reads and checks posts.json on every call (the layout of each dynamic page, the Writing pages, the sitemap); cache it by mtime if there are ever hundreds of long posts.
+// shortcut: reads and checks posts.json on every call (the layout of each page, the Writing pages, the sitemap); cache it by mtime if there are ever hundreds of long posts.
 async function published(): Promise<Post[]> {
   const dir = galleryDir()
   if (!dir) return []
@@ -135,7 +135,7 @@ export async function publicPosts(): Promise<Post[]> {
   return published()
 }
 
-/** For the desktop: read when the layout is built and again after every save. */
+/** For the desktop's Writing icon. */
 export const hasPublishedPosts = async () => (await published()).length > 0
 
 /** The paragraphs and headings of a post. A heading ends with its line, blank line or not. */

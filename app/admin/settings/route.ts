@@ -1,7 +1,5 @@
 // Status, announcement and playlist changes from the admin page. The public
-// pages are static, so a save marks them all for rendering again on their
-// next visit.
-import { revalidatePath } from "next/cache"
+// pages read the saved file on every visit, so a change shows at once.
 import { allow, failure, json, notFound, readChange } from "@/lib/admin/guard"
 import { saveSettings, type SettingsEdit } from "@/lib/gallery/settings"
 
@@ -12,7 +10,6 @@ export async function POST(req: Request) {
   if (edit instanceof Response) return edit
   try {
     const settings = await saveSettings(ok.config.dir, edit)
-    revalidatePath("/", "layout")
     return json({ settings })
   } catch (err) {
     return failure(err)
