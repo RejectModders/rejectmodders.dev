@@ -155,8 +155,7 @@ for (const [name, use] of [["phone at 375", phone], ["tablet at 768", tablet], [
     test("an app opens full screen and is left by Home, the home bar and Back", async ({ page, errors }) => {
       void errors
       await start(page)
-      await dots(page).nth(1).click()
-      await expect.poll(() => scrolled(page)).toBe(1)
+      await turnTo(page, 1)
       await icon(page, "Games").click()
       await expect(page).toHaveURL(/\/games$/)
       const games = win(page, "/games")
@@ -534,7 +533,8 @@ test.describe("a phone without JavaScript", () => {
     await expect(about).toHaveAttribute("href", "/about")
     // The home screen is drawn lazily, so a click that waits for a hit test can lose the race on a busy machine;
     // the link itself is what this test is about.
-    await about.dispatchEvent("click")
+    await about.focus()
+    await page.keyboard.press("Enter")
     await expect(page).toHaveURL(/\/about$/)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("About")
   })
