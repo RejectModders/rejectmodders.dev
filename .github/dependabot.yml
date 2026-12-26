@@ -12,10 +12,12 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # From Playwright 1.65 the click in tests/e2e/shells.spec.ts:400 waits on an
-      # "inert" element and times out. Held at 1.62 (patches still come) until January.
-      - dependency-name: "@playwright/test"
-        update-types: ["version-update:semver-minor"]
+      # The site runs on Node 22 (.nvmrc). Newer types would allow calls it does not have.
+      - dependency-name: "@types/node"
+        versions: [">=23"]
+      # The linter behind eslint-config-next takes TypeScript below 6.1 only.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

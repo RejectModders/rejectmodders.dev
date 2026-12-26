@@ -29,6 +29,13 @@ async function start(page: Page, path = "/") {
   await live(page)
 }
 
+/** Turns to a home screen; the others are inert. A click on an icon that is still
+ *  sliding makes Playwright scroll it to an edge, which snaps to another screen. */
+async function turnTo(page: Page, screen: number) {
+  await dots(page).nth(screen).click()
+  await expect.poll(() => page.locator(".pager").evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(screen)
+}
+
 /** Puts a second app beside the one in front, through its app bar and the search. */
 async function split(page: Page, left: string, second: string) {
   await page.getByRole("button", { name: `Open another app beside ${left}` }).click()
@@ -401,8 +408,9 @@ for (const [name, use] of [["768", tablet], ["1024", wideTablet]] as const) {
       void errors
       await page.route("https://open.spotify.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><p>player</p>" }))
       await start(page, "/resume")
-      for (const name of ["Music", "Hire"]) {
+      for (const [name, screen] of [["Music", 1], ["Hire", 0]] as const) {
         await homeBar(page).click()
+        await turnTo(page, screen)
         await icon(page, name).click()
         await expect(win(page, `/${name.toLowerCase()}`)).toBeVisible()
       }
