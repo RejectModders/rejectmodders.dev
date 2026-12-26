@@ -35,14 +35,12 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
   const desktop = layout === "desktop"
   const pane = useOs((s) => (s.layout === "tablet" ? paneOf(s, win.href) : undefined))
 
-  // Until it has been placed, a window takes the app's preferred size.
-  const preferred = win.size && {
-    "--win-w": `min(${win.size[0]}px, calc(100% - 148px))`,
-    "--win-h": `min(${win.size[1]}px, calc(100% - 40px))`,
-  }
+  // Until it has been placed, a window takes its app's size from the style sheet. The policy blocks style
+  // attributes in the server's HTML, so the first window must not need one: z-index 1 is the sheet's default.
+  const zIndex = z === 1 ? undefined : z
   const style = win.rect && win.mode === "normal" && desktop
-    ? { left: win.rect.x, top: win.rect.y, width: win.rect.w, height: win.rect.h, zIndex: z }
-    : { ...preferred, zIndex: z } as React.CSSProperties
+    ? { left: win.rect.x, top: win.rect.y, width: win.rect.w, height: win.rect.h, zIndex }
+    : { zIndex }
 
   function raise() {
     const top = getState().stack.at(-1)

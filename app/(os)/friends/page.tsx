@@ -64,7 +64,7 @@ export default function Friends() {
             )
           })}
         </ul>
-        <p className="muted" style={{ marginTop: 20 }}>
+        <p className="muted mt-20">
           Want to be on here? Add yourself to content/friends.json in <Ext href={profile.links.repo}>the site repository</Ext> and open a pull request.
         </p>
       </article>

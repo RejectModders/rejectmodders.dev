@@ -98,7 +98,7 @@ export function Article({ id }: { id: number }) {
           {(found?.extract ?? "").split("\n").filter(Boolean).map((p, i) => (
             <p key={i}>{p}</p>
           ))}
-          <p className="row" style={{ marginTop: 20 }}>
+          <p className="row mt-20">
             <OutLink href={articleUrl(id)} primary>Read the full article</OutLink>
           </p>
           <p className="muted">Text from Wikipedia, under the CC BY-SA 4.0 licence.</p>
@@ -114,11 +114,11 @@ export function Elsewhere({ url, search }: { url: string; search(query: string):
     <div className="doc">
       <h2 className="web-title">{host} opens in a real tab</h2>
       <p>This browser shows its own pages and Wikipedia. It never frames or relays other sites.</p>
-      <p className="row" style={{ marginTop: 16 }}>
+      <p className="row mt-16">
         <OutLink href={url} primary>Open {host}</OutLink>
         <button type="button" className="btn" onClick={() => search(host)}>Search Wikipedia for it</button>
       </p>
-      <p className="muted code" style={{ marginTop: 12 }}>{url}</p>
+      <p className="muted code mt-12">{url}</p>
     </div>
   )
 }

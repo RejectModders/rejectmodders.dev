@@ -1,4 +1,5 @@
-import { expect, live, test } from "./helpers"
+import { routes } from "../../lib/registry"
+import { expect, live, test, win } from "./helpers"
 
 const nonceOf = (policy: string) => /script-src [^;]*'nonce-([^']+)'/.exec(policy)?.[1]
 
@@ -44,4 +45,49 @@ test("injected code does not run", async ({ page }) => {
     return w.injected
   })
   expect(ran).toBeUndefined()
+})
+
+test("no page needs an inline style", async ({ page, request }) => {
+  const pages = [...routes.map((r) => r.href), "/browser?q=linux", "/no/such/file", "/admin"]
+  for (const path of pages) {
+    const res = await request.get(path)
+    expect(/style-src ([^;]*)/.exec(res.headers()["content-security-policy"])?.[1], path).toBe("'self'")
+    const styled = await page.evaluate((html) => {
+      const all = new DOMParser().parseFromString(html, "text/html").querySelectorAll("[style], style")
+      return [...all].map((el) => el.outerHTML.slice(0, 120))
+    }, await res.text())
+    expect(styled, path).toEqual([])
+  }
+})
+
+test("injected styles do nothing, the site's own still move windows", async ({ page, browserName }) => {
+  await page.goto("/about")
+  await live(page)
+  const colour = await page.evaluate(() => {
+    const holder = document.createElement("div")
+    holder.innerHTML = `<style>#marked { color: rgb(1, 2, 3) !important }</style><p id="marked" style="color: rgb(1, 2, 3)">x</p>`
+    document.body.append(holder)
+    return getComputedStyle(document.getElementById("marked")!).color
+  })
+  expect(colour, browserName).not.toBe("rgb(1, 2, 3)")
+  const about = win(page, "/about")
+  const before = (await about.boundingBox())!
+  await page.mouse.move(before.x + before.width / 2, before.y + 18)
+  await page.mouse.down()
+  await page.mouse.move(before.x + before.width / 2 + 60, before.y + 48, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.round((await about.boundingBox())!.x - before.x)).toBe(60)
+})
+
+test("a preview keeps the sizes and colours a script gave the window", async ({ page, errors }) => {
+  void errors
+  await page.goto("/games/minesweeper")
+  await live(page)
+  const grid = win(page, "/games/minesweeper").locator(".g-grid")
+  const columns = await grid.evaluate((el) => getComputedStyle(el).getPropertyValue("--cols"))
+  expect(Number(columns)).toBeGreaterThan(3)
+  await page.locator(".status").getByRole("button", { name: /Minesweeper/ }).hover()
+  const copy = page.locator(".preview .g-grid")
+  await expect(copy).toHaveCount(1)
+  expect(await copy.evaluate((el) => getComputedStyle(el).getPropertyValue("--cols"))).toBe(columns)
 })

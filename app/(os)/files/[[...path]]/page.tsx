@@ -56,7 +56,7 @@ export default async function Files({ params }: Props) {
         </nav>
         <div className="files-main">
         <span className="kicker">Files</span>
-        <h1 className="code" style={{ fontSize: 24 }}>{dir.path}</h1>
+        <h1 className="code text-24">{dir.path}</h1>
         <Selectable>
         <div className="table-wrap">
           <table className="table">
@@ -73,7 +73,7 @@ export default async function Files({ params }: Props) {
               {dir.children.map((c) => (
                 <tr key={c.path} data-item>
                   <td>
-                    <Link href={c.href} className="row" style={{ gap: 8 }}>
+                    <Link href={c.href} className="row gap-8">
                       <Icon name={c.children ? "folder" : "file"} size={16} />
                       <span className="code">{c.name}{c.children ? "/" : ""}</span>
                     </Link>

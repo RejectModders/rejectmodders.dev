@@ -28,8 +28,8 @@ export default async function Home() {
           <span className="chip">{profile.role}</span>
           <span className="chip">{profile.location.display}</span>
         </p>
-        {status.line && <p className="muted" style={{ marginTop: 10 }}>{status.line}</p>}
-        <p className="lede" style={{ marginTop: 16 }}>
+        {status.line && <p className="muted mt-10">{status.line}</p>}
+        <p className="lede mt-16">
           {profile.tagline} Founder of <Link href="/ventures/wslatl">WSLATL LLC</Link> and creator of{" "}
           <Link href="/ventures/vulnradar">VulnRadar</Link>.
         </p>
@@ -46,7 +46,7 @@ export default async function Home() {
               <ProjectCard key={p.slug} p={p} />
             ))}
           </ul>
-          <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>
+          <p className="muted mt-18 text-14">
             Every icon on the desktop is an app with its own address. Press <kbd>Ctrl K</kbd> to search them, or{" "}
             <Ext href={profile.links.github}>see everything on GitHub</Ext>.
           </p>

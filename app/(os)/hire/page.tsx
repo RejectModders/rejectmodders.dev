@@ -31,7 +31,7 @@ export default async function Hire() {
         <section aria-labelledby="reach">
           <h2 id="reach">Next step</h2>
           <p>{hire.howToReach}</p>
-          <p className="row" style={{ marginTop: 16 }}>
+          <p className="row mt-16">
             <EmailLink address={profile.email} label={`Email ${profile.email}`} className="btn btn-primary" />
             <Link href="/resume" className="btn">Read the resume</Link>
           </p>

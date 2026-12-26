@@ -10,7 +10,7 @@ import { resume } from "../../content/resume"
 import { skillGroups } from "../../content/skills"
 import { timeline } from "../../content/timeline"
 import { ventures } from "../../content/ventures"
-import { apps, desktopLinks, findRoute, friendProblems, routes, walkVfs } from "../../lib/registry"
+import { apps, desktopLinks, findRoute, friendProblems, routes, walkVfs, writingApp } from "../../lib/registry"
 import { HOME_PAGES } from "../../os/shell/home-pages"
 
 const published = JSON.stringify({ profile, projects, apps, resume, skillGroups, timeline, ventures, hire, contributions, friendsJson })
@@ -106,4 +106,13 @@ test("the name, the partner's link and the project list are right", () => {
   // Only repositories that anyone can open.
   const owners = projects.flatMap((p) => (p.links.repo ? [new URL(p.links.repo).pathname.split("/")[1]] : []))
   expect([...new Set(owners)].sort()).toEqual(["RejectModders", "VulnRadar", "disutils", "wslatl"])
+})
+
+test("the style sheet holds every app's window size", () => {
+  const css = readFileSync("app/globals.css", "utf8")
+  const rules = [...css.matchAll(/^\.win\[data-(app|win)="([^"]+)"\] \{ --app-w: (\d+)px; --app-h: (\d+)px; \}/gm)]
+  const inCss = Object.fromEntries(rules.map(([, , name, w, h]) => [name, [Number(w), Number(h)]]))
+  // Games share one app name, so theirs go by address.
+  const sized = [...routes, writingApp].flatMap((r) => (r.size ? [[r.app === "games" ? r.href : r.app, r.size]] : []))
+  expect(inCss).toEqual(Object.fromEntries(sized))
 })

@@ -19,7 +19,7 @@ export default function Timeline() {
               <h2>{t.title}</h2>
               <p>{t.body}</p>
               {t.href && (
-                <p style={{ marginTop: 4 }}>
+                <p className="mt-4">
                   <Link href={t.href}>Open {findRoute(t.href)?.name}</Link>
                 </p>
               )}

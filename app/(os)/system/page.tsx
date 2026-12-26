@@ -15,7 +15,7 @@ export default function System() {
   return (
     <AppWindow href="/system">
       <article className="doc">
-        <div className="row" style={{ gap: 16, marginBottom: 8 }}>
+        <div className="row gap-16 mb-8">
           <Mark size={48} className="sys-mark" />
           <Header kicker="/etc/os-release" title="About this computer" />
         </div>
@@ -29,11 +29,11 @@ export default function System() {
           {OS_NAME} is this site: a small operating system in the browser. Every window is a real page with its own address,
           rendered on the server, so it works with a keyboard, a screen reader or no JavaScript at all.
         </p>
-        <ul className="links" style={{ marginTop: 18 }}>
+        <ul className="links mt-18">
           <li><Ext href={`${profile.links.repo}/releases`} className="btn btn-primary">Release notes</Ext></li>
           <li><Ext href={profile.links.repo} className="btn">Source code</Ext></li>
         </ul>
-        <p className="row" style={{ marginTop: 12 }}>
+        <p className="row mt-12">
           <Link href="/privacy" prefetch={false}>Privacy</Link>
           <Link href="/terms" prefetch={false}>Terms</Link>
         </p>

@@ -24,7 +24,7 @@ export default async function Writing() {
         <ul className="cards">
           {posts.map((p) => (
             <li key={p.id} className="card">
-              <h2 style={{ fontSize: 18 }}><Link href={`/writing/${p.slug}`} prefetch={false}>{p.title}</Link></h2>
+              <h2 className="text-18"><Link href={`/writing/${p.slug}`} prefetch={false}>{p.title}</Link></h2>
               <p className="muted"><time dateTime={p.published!}>{shortDate(p.published!)}</time></p>
               <p>{summary(p.body)}</p>
             </li>

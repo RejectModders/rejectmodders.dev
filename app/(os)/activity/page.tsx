@@ -26,7 +26,7 @@ export default async function Activity() {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id}>
-                    <td style={{ whiteSpace: "nowrap" }}><time dateTime={i.at}>{shortDate(i.at)}</time></td>
+                    <td className="nowrap"><time dateTime={i.at}>{shortDate(i.at)}</time></td>
                     <td className="code">{i.repo}</td>
                     <td><Ext href={i.href}>{i.text}</Ext></td>
                   </tr>
