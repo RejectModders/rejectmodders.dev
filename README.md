@@ -1,5 +1,7 @@
 # rejectmodders.dev
 
+[![rejectmodders.dev security badge](https://vulnradar.dev/api/badge/ad116ba314133e28b11e2342411d87843d163883d1ed4f59862c727068812623)](https://vulnradar.dev/shared/ad116ba314133e28b11e2342411d87843d163883d1ed4f59862c727068812623)
+
 The personal site of Liam Henry (RejectModders), built as **RejectOS**: a small operating system that runs in the browser. Every app is a real page with its own address, rendered on the server and opened as a window.
 
 ![The RejectOS desktop with the Home, Projects and Terminal windows open](public/screenshot.png)
