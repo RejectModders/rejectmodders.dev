@@ -50,9 +50,6 @@ export default function Security() {
               </tbody>
             </table>
           </div>
-          <p className="muted mt-12">
-            One honest gap: styles still allow inline code, because window positions are inline styles. Scripts do not.
-          </p>
         </section>
         <section aria-labelledby="h-report">
           <h2 id="h-report">Reporting a problem</h2>

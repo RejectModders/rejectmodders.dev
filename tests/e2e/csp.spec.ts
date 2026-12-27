@@ -51,6 +51,7 @@ test("no page needs an inline style", async ({ page, request }) => {
   const pages = [...routes.map((r) => r.href), "/browser?q=linux", "/no/such/file", "/admin"]
   for (const path of pages) {
     const res = await request.get(path)
+    expect(res.status(), path).toBe(path === "/no/such/file" ? 404 : 200)
     expect(/style-src ([^;]*)/.exec(res.headers()["content-security-policy"])?.[1], path).toBe("'self'")
     const styled = await page.evaluate((html) => {
       const all = new DOMParser().parseFromString(html, "text/html").querySelectorAll("[style], style")
