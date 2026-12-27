@@ -212,6 +212,11 @@ a:hover { text-decoration-thickness: 2px; }
   opacity: 0.55;
   animation: pulse linear infinite;
 }
+.pulses path:nth-child(1) { animation-duration: 9s; }
+.pulses path:nth-child(2) { animation-duration: 11s; animation-delay: -2.3s; }
+.pulses path:nth-child(3) { animation-duration: 13s; animation-delay: -4.6s; }
+.pulses path:nth-child(4) { animation-duration: 15s; animation-delay: -6.9s; }
+.pulses path:nth-child(5) { animation-duration: 17s; animation-delay: -9.2s; }
 @keyframes pulse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 [data-wallpaper]:not([data-wallpaper="signal"]) .desk .circuit, .paper-thumb:not([data-paper="signal"]) .circuit { display: none; }
 /* Hidden paths would otherwise keep animating and costing style work. */
@@ -327,8 +332,9 @@ a:hover { text-decoration-thickness: 2px; }
 /* ---------- Windows ---------- */
 
 .win {
-  --win-w: min(820px, calc(100% - 148px));
-  --win-h: min(680px, calc(100% - 40px));
+  --win-w: min(var(--app-w, 820px), calc(100% - 148px));
+  --win-h: min(var(--app-h, 680px), calc(100% - 40px));
+  z-index: 1;
   position: absolute;
   left: max(128px, calc((100% - var(--win-w)) / 2));
   top: max(16px, calc((100% - var(--win-h)) / 2));
@@ -342,6 +348,32 @@ a:hover { text-decoration-thickness: 2px; }
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+/* Each app's size in lib/registry.ts and content/games.ts, for the window the server draws. A unit test compares them. */
+.win[data-app="home"] { --app-w: 780px; --app-h: 720px; }
+.win[data-app="browser"] { --app-w: 1040px; --app-h: 720px; }
+.win[data-app="music"] { --app-w: 480px; --app-h: 640px; }
+.win[data-app="terminal"] { --app-w: 780px; --app-h: 500px; }
+.win[data-app="notes"] { --app-w: 760px; --app-h: 560px; }
+.win[data-app="calculator"] { --app-w: 380px; --app-h: 660px; }
+.win[data-app="paint"] { --app-w: 920px; --app-h: 700px; }
+.win[data-app="pictures"] { --app-w: 780px; --app-h: 600px; }
+.win[data-app="photos"] { --app-w: 960px; --app-h: 680px; }
+.win[data-app="clock"] { --app-w: 520px; --app-h: 700px; }
+.win[data-app="tasks"] { --app-w: 660px; --app-h: 540px; }
+.win[data-app="trash"] { --app-w: 700px; --app-h: 500px; }
+.win[data-app="writing"] { --app-w: 820px; --app-h: 720px; }
+.win[data-win="/games/minesweeper"] { --app-w: 600px; --app-h: 720px; }
+.win[data-win="/games/snake"] { --app-w: 640px; --app-h: 700px; }
+.win[data-win="/games/tic-tac-toe"] { --app-w: 520px; --app-h: 660px; }
+.win[data-win="/games/2048"] { --app-w: 520px; --app-h: 720px; }
+.win[data-win="/games/pong"] { --app-w: 760px; --app-h: 660px; }
+.win[data-win="/games/memory-match"] { --app-w: 540px; --app-h: 680px; }
+.win[data-win="/games/simon-says"] { --app-w: 520px; --app-h: 660px; }
+.win[data-win="/games/math-sprint"] { --app-w: 480px; --app-h: 700px; }
+.win[data-win="/games/sudoku"] { --app-w: 560px; --app-h: 760px; }
+.win[data-win="/games/fifteen"] { --app-w: 520px; --app-h: 680px; }
+.win[data-win="/games/lights-out"] { --app-w: 520px; --app-h: 660px; }
+.win[data-win="/games/make-24"] { --app-w: 520px; --app-h: 640px; }
 .win[data-mode="max"] { left: 0; top: 0; width: 100%; height: 100%; border-width: 0 0 1px; border-radius: 0; }
 .win[data-mode="left"] { left: 0; top: 0; width: 50%; height: 100%; border-radius: 0; }
 .win[data-mode="right"] { left: 50%; top: 0; width: 50%; height: 100%; border-radius: 0; }
@@ -692,6 +724,27 @@ dialog::backdrop { background: var(--backdrop); }
 
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .stack-sm > * + * { margin-top: 8px; }
+
+/* One element's own spacing or size. Style attributes are blocked, so these win over the text rules in their place. */
+.mt-4 { margin-top: 4px !important; }
+.mt-10 { margin-top: 10px !important; }
+.mt-12 { margin-top: 12px !important; }
+.mt-14 { margin-top: 14px !important; }
+.mt-16 { margin-top: 16px !important; }
+.mt-18 { margin-top: 18px !important; }
+.mt-20 { margin-top: 20px !important; }
+.mt-22 { margin-top: 22px !important; }
+.mb-8 { margin-bottom: 8px !important; }
+.mb-10 { margin-bottom: 10px !important; }
+.gap-8 { gap: 8px !important; }
+.gap-16 { gap: 16px !important; }
+.text-14 { font-size: 14px !important; }
+.text-18 { font-size: 18px !important; }
+.text-24 { font-size: 24px !important; }
+.nowrap { white-space: nowrap !important; }
+.contents { display: contents; }
+.bare { margin: 0 auto; padding: 24px; }
+.crash { padding: 32px; font-family: system-ui, sans-serif; color: #f3ece4; background: #14110f; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 6px;

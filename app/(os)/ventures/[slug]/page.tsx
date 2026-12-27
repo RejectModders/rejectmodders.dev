@@ -41,7 +41,7 @@ export default async function VenturePage({ params }: Props) {
         {v.description.map((d) => (
           <p key={d}>{d}</p>
         ))}
-        <ul className="links" style={{ marginTop: 20 }}>
+        <ul className="links mt-20">
           {v.links.map((l, i) => (
             <li key={l.href}><Ext href={l.href} className={i === 0 ? "btn btn-primary" : "btn"}>{l.label}</Ext></li>
           ))}

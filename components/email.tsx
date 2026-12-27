@@ -4,7 +4,7 @@
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
-const asWritten = (html: string) => <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: `<!--email_off-->${html}<!--/email_off-->` }} />
+const asWritten = (html: string) => <span className="contents" dangerouslySetInnerHTML={{ __html: `<!--email_off-->${html}<!--/email_off-->` }} />
 
 /** Plain text that contains an address. */
 export const EmailText = ({ children }: { children: string }) => asWritten(escape(children))

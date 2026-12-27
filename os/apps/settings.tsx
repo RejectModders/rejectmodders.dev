@@ -223,7 +223,7 @@ function Storage() {
           ))}
         </tbody>
       </table>
-      <div className="row" style={{ marginTop: 16 }}>
+      <div className="row mt-16">
         <button type="button" className="btn btn-primary" onClick={() => setAsk("all")}>Erase everything</button>
       </div>
       {ask && (
@@ -252,7 +252,7 @@ function About({ version }: { version: string }) {
         <div><dt>Version</dt><dd><VersionUnlock version={version} /></dd></div>
       </dl>
       <ComputerFacts />
-      <div className="row" style={{ marginTop: 16 }}>
+      <div className="row mt-16">
         <Link href="/system" className="btn" prefetch={false}>About this computer</Link>
         <Link href="/privacy" className="btn" prefetch={false}>Privacy</Link>
         <Link href="/terms" className="btn" prefetch={false}>Terms</Link>

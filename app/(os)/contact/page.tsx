@@ -39,7 +39,7 @@ export default function Contact() {
           <h2 id="elsewhere">Elsewhere</h2>
           <Socials />
         </section>
-        <p className="muted" style={{ marginTop: 20 }}>
+        <p className="muted mt-20">
           Based in {profile.location.display}. Found a security issue on one of my sites? Email me; the details are in{" "}
           <a href="/.well-known/security.txt">security.txt</a>.
         </p>

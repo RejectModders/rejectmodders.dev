@@ -20,7 +20,7 @@ export default function OpenSource() {
         {contributions.map((c) => (
           <section key={c.repo} aria-labelledby={`r-${c.repo}`}>
             <h2 id={`r-${c.repo}`}>{c.repo}</h2>
-            <p className="muted" style={{ marginBottom: 10 }}>
+            <p className="muted mb-10">
               {c.summary} <Ext href={c.href}>Repository</Ext>
             </p>
             <ul className="bullets">

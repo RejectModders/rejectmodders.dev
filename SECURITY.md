@@ -25,4 +25,4 @@ Of most interest: the owner's admin sign in and photo uploads, anything that let
 
 ## Not a problem by itself
 
-The lock screen has no password, the kernel panic is a joke, and the hidden entries to the admin sign in are only for fun: the password is what protects it. `style-src` allows inline styles because window positions are inline styles; a report needs a way to inject one that does harm.
+The lock screen has no password, the kernel panic is a joke, and the hidden entries to the admin sign in are only for fun: the password is what protects it. Window positions are set by the site's own scripts, which the policy allows; `style-src` blocks every style attribute and style element in the page itself.

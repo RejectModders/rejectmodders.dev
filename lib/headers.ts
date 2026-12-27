@@ -22,7 +22,7 @@ export function csp(dev: boolean, nonce?: string, analytics = Boolean(analyticsT
       value: `'self'${nonce ? ` 'nonce-${nonce}'` : ""}${dev ? " 'unsafe-eval'" : ""}${analytics ? " https://static.cloudflareinsights.com" : ""}`,
       why: `Scripts come from this site${analytics ? ", plus Cloudflare's visit counter" : ""}. An inline script only runs if it carries the nonce, a random value made for each page view, so injected code does not run.`,
     },
-    { name: "style-src", value: "'self' 'unsafe-inline'", why: "Styles come from this site; inline styles hold window positions." },
+    { name: "style-src", value: `'self'${dev ? " 'unsafe-inline'" : ""}`, why: "Styles come from this site's own files. Inline styles are blocked, so injected ones cannot change how a page looks." },
     { name: "font-src", value: "'self'", why: "Fonts are served from this site, not from a font CDN." },
     { name: "img-src", value: "'self' data: https://avatars.githubusercontent.com", why: "Images come from this site, plus GitHub avatars on the Friends page." },
     {

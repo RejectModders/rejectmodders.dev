@@ -55,7 +55,7 @@ export default async function About() {
               <li key={l} className="chip">{l}</li>
             ))}
           </ul>
-          <p style={{ marginTop: 14 }}>
+          <p className="mt-14">
             The full picture, with the projects behind each one, is in <Link href="/skills">Skills</Link>. How I got here is
             in the <Link href="/timeline">Timeline</Link>.
           </p>
@@ -112,7 +112,7 @@ export default async function About() {
         <section aria-labelledby="elsewhere">
           <h2 id="elsewhere">Elsewhere</h2>
           <Socials />
-          <p style={{ marginTop: 16 }}>
+          <p className="mt-16">
             <Link href="/contact" className="btn btn-primary">Contact</Link>
           </p>
         </section>

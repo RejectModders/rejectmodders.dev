@@ -23,7 +23,7 @@ function StartPage() {
         <button type="submit" className="btn btn-primary">Search</button>
       </form>
       <p className="muted">What you search is sent to Wikipedia, and the results show here.</p>
-      <ul className="cards" style={{ marginTop: 22 }}>
+      <ul className="cards mt-22">
         <li className="card">
           <h3><Link href="/resume" className="card-link" prefetch={false}>Resume</Link></h3>
           <p>Experience, skills and projects on one page.</p>

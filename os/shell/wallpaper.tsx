@@ -40,8 +40,8 @@ export function Wallpaper({ desk }: { desk?: boolean }) {
           ))}
         </g>
         <g className="pulses">
-          {traces.slice(0, 5).map((d, i) => (
-            <path key={d} d={d} pathLength={100} style={{ animationDelay: `${i * -2.3}s`, animationDuration: `${9 + i * 2}s` }} />
+          {traces.slice(0, 5).map((d) => (
+            <path key={d} d={d} pathLength={100} />
           ))}
         </g>
       </svg>

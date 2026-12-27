@@ -15,7 +15,7 @@ export default function Skills() {
         {skillGroups.map((g) => (
           <section key={g.title} aria-labelledby={`g-${g.title}`}>
             <h2 id={`g-${g.title}`}>{g.title}</h2>
-            <p className="muted" style={{ marginBottom: 10 }}>{g.summary}</p>
+            <p className="muted mb-10">{g.summary}</p>
             <div className="table-wrap">
               <table className="table">
                 <thead>
