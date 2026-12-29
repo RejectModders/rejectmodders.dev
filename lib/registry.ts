@@ -193,7 +193,7 @@ export const apps: AppDef[] = [
   {
     href: "/system", app: "system", name: "About this computer", path: "/etc/os-release", icon: "computer", desktop: false, homePage: "system", index: true,
     title: "About this computer", description: "About RejectOS: its version, what this computer really is, the release notes and credits for the icons and fonts.",
-    updated: LEGAL_UPDATED, keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
+    updated: "2026-12-29", keywords: ["version", "credits", "changelog", "os", "about rejectos", "system"],
   },
   {
     href: "/privacy", app: "privacy", name: "Privacy", path: "~/privacy", icon: "lock", desktop: false, homePage: "system", index: true,

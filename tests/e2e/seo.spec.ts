@@ -1,5 +1,6 @@
 // What search engines and chat previews are told: read from the server's own
 // responses, so nothing here depends on scripts running.
+import { projects } from "../../content/projects"
 import { jsonLdText } from "../../lib/jsonld"
 import addresses from "../../lib/moved.json"
 import { routes } from "../../lib/registry"
@@ -157,9 +158,12 @@ test("llms.txt names the site and links only to pages that open", async ({ reque
   const text = await response.text()
   expect(text).toMatch(/^# Liam Henry \(RejectModders\)\n\n> \S/)
   expect(text).toContain("- [VulnRadar](https://vulnradar.dev): ")
-  expect(text).not.toMatch(/undefined|\[object|Amanda|\/admin/)
+  expect(text).not.toMatch(/undefined|\[object|Amanda|littlerahbit|\/admin/)
   const own = [...new Set(text.match(/https:\/\/rejectmodders\.dev[^\s)]*/g))]
-  for (const r of routes.filter((r) => r.index && !r.parent)) expect(own.map(local)).toContain(r.href)
+  const paths = own.map(local)
+  for (const r of routes.filter((r) => !r.parent)) expect(paths.includes(r.href), r.href).toBe(r.index)
+  // The site made for someone else is left to its own page.
+  for (const p of projects) expect(paths.includes(`/projects/${p.slug}`), p.slug).toBe(p.slug !== "littlerahbit")
   for (const url of own) expect((await request.get(local(url), { maxRedirects: 0 })).status(), url).toBe(200)
   expect(await (await request.get("/system")).text()).toContain('href="/llms.txt"')
 })

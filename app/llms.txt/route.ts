@@ -36,7 +36,7 @@ ${listed.filter((p) => p.status !== "archived").map(project).join("\n")}
 ## Pages
 
 ${routes.filter((r) => r.index && !r.parent).map((r) => `- [${r.name}](${pageUrl(r.href)}): ${r.description}`).join("\n")}
-- [Sitemap](${pageUrl("/sitemap.xml")}): Every public page, with the date it last changed.
+- [Sitemap](${pageUrl("/sitemap.xml")}): Every page listed for search engines, with the date it last changed.
 
 ## Optional
 
