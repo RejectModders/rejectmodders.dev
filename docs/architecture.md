@@ -49,6 +49,7 @@ content/  ->  lib/registry.ts  ->  pages, sitemap, share cards, structured data,
 | Share cards, 1200 by 630, drawn at build time | `lib/cards.ts` and `app/og/[...path]/route.tsx` |
 | Structured data | `lib/jsonld.ts`, added to each window by `os/app-window.tsx` |
 | Sitemap, robots, web app manifest | `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts` |
+| Guide for AI assistants, made from the same content | `app/llms.txt/route.ts` |
 | Removed and moved addresses | `lib/moved.json`: moved ones redirect permanently, removed ones answer 410 through `app/gone` |
 
 Photo albums share their first photo instead of a drawn card.

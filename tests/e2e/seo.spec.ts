@@ -150,6 +150,20 @@ test("robots, security.txt, the manifest and the icons are in order", async ({ r
   expect(missing.status()).toBe(404)
 })
 
+test("llms.txt names the site and links only to pages that open", async ({ request }) => {
+  const response = await request.get("/llms.txt")
+  expect(response.status()).toBe(200)
+  expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8")
+  const text = await response.text()
+  expect(text).toMatch(/^# Liam Henry \(RejectModders\)\n\n> \S/)
+  expect(text).toContain("- [VulnRadar](https://vulnradar.dev): ")
+  expect(text).not.toMatch(/undefined|\[object|Amanda|\/admin/)
+  const own = [...new Set(text.match(/https:\/\/rejectmodders\.dev[^\s)]*/g))]
+  for (const r of routes.filter((r) => r.index && !r.parent)) expect(own.map(local)).toContain(r.href)
+  for (const url of own) expect((await request.get(local(url), { maxRedirects: 0 })).status(), url).toBe(200)
+  expect(await (await request.get("/system")).text()).toContain('href="/llms.txt"')
+})
+
 test("no page shows an address that a proxy's email obfuscation would rewrite", async ({ page, request }) => {
   for (const { url } of await sitemap(request)) {
     const path = new URL(url).pathname
