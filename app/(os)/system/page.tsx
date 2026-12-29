@@ -36,6 +36,7 @@ export default function System() {
         <p className="row mt-12">
           <Link href="/privacy" prefetch={false}>Privacy</Link>
           <Link href="/terms" prefetch={false}>Terms</Link>
+          <a href="/llms.txt">llms.txt</a>
         </p>
         <section aria-labelledby="this">
           <h2 id="this">This computer</h2>

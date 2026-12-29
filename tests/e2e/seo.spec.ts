@@ -1,5 +1,6 @@
 // What search engines and chat previews are told: read from the server's own
 // responses, so nothing here depends on scripts running.
+import { projects } from "../../content/projects"
 import { jsonLdText } from "../../lib/jsonld"
 import addresses from "../../lib/moved.json"
 import { routes } from "../../lib/registry"
@@ -148,6 +149,23 @@ test("robots, security.txt, the manifest and the icons are in order", async ({ r
   }
   const missing = await request.get("/og/nothing.png")
   expect(missing.status()).toBe(404)
+})
+
+test("llms.txt names the site and links only to pages that open", async ({ request }) => {
+  const response = await request.get("/llms.txt")
+  expect(response.status()).toBe(200)
+  expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8")
+  const text = await response.text()
+  expect(text).toMatch(/^# Liam Henry \(RejectModders\)\n\n> \S/)
+  expect(text).toContain("- [VulnRadar](https://vulnradar.dev): ")
+  expect(text).not.toMatch(/undefined|\[object|Amanda|littlerahbit|\/admin/)
+  const own = [...new Set(text.match(/https:\/\/rejectmodders\.dev[^\s)]*/g))]
+  const paths = own.map(local)
+  for (const r of routes.filter((r) => !r.parent)) expect(paths.includes(r.href), r.href).toBe(r.index)
+  // The site made for someone else is left to its own page.
+  for (const p of projects) expect(paths.includes(`/projects/${p.slug}`), p.slug).toBe(p.slug !== "littlerahbit")
+  for (const url of own) expect((await request.get(local(url), { maxRedirects: 0 })).status(), url).toBe(200)
+  expect(await (await request.get("/system")).text()).toContain('href="/llms.txt"')
 })
 
 test("no page shows an address that a proxy's email obfuscation would rewrite", async ({ page, request }) => {
