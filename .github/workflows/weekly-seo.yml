@@ -38,6 +38,8 @@ jobs:
           node scripts/seo-check.mjs https://rejectmodders.dev 2>&1 | tee "$RUNNER_TEMP/seo.log"
       - name: Lighthouse on mobile and desktop
         if: ${{ !cancelled() }}
+        # Ends before the job does, so a hang still opens the issue.
+        timeout-minutes: 20
         run: |
           set -o pipefail
           npx playwright install --with-deps chromium

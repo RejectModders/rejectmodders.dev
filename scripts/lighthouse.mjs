@@ -81,12 +81,17 @@ for (const preset of ["mobile", "desktop"]) {
       try {
         result = measure(path, preset)
       } catch (error) {
-        if (attempt === ATTEMPTS) throw error
         console.error(`  attempt ${attempt} gave no result: ${error.message}`)
         continue
       }
       wrong = broken(path, result)
       if (!wrong.length) break
+    }
+    // Counted as a failure, but the other pages are still measured.
+    if (!result) {
+      failures++
+      console.error(`${preset.padEnd(8)} ${path} could not be measured`)
+      continue
     }
     const cells = [result.performance, result.accessibility, result.bestPractices, result.seo].map((n) => String(n).padStart(4)).join("")
     console.log(`${preset.padEnd(8)} ${path.padEnd(20)}${cells} ${String(result.lcp).padStart(8)} ${String(result.cls).padStart(6)} ${String(result.tbt).padStart(6)} ${String(result.scriptKb).padStart(6)}`)
