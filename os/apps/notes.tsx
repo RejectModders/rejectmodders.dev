@@ -28,6 +28,11 @@ export default function Notes() {
     setProblem(notes.set(next) ? "" : "The browser has no room to save this.")
   }
 
+  /** What had focus has gone, so it moves to the open note in the list, or to New note. */
+  function refocus() {
+    requestAnimationFrame(() => (root.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? root.current?.querySelector("button"))?.focus())
+  }
+
   function add() {
     const name = freeName(all, "untitled.txt")
     keep({ ...all, [name]: "" })
@@ -37,19 +42,27 @@ export default function Notes() {
   }
 
   function remove(name: string) {
-    deleteNote(name)
+    const wrong = deleteNote(name)
+    setProblem(wrong ?? "")
+    if (wrong) return
     setRenaming(null)
     wm.announce(`${name} moved to the Trash`)
+    refocus()
+  }
+
+  function stopRenaming() {
+    setRenaming(null)
+    refocus()
   }
 
   function rename(from: string, wanted: string) {
     const to = wanted.trim()
-    if (to === from) return setRenaming(null)
+    if (to === from) return stopRenaming()
     const wrong = nameProblem(to) ?? (Object.hasOwn(all, to) ? "A note already has that name." : null)
     if (wrong) return setProblem(wrong)
     keep(Object.fromEntries(Object.entries(all).map(([n, body]) => [n === from ? to : n, body])))
     setChosen(to)
-    setRenaming(null)
+    stopRenaming()
   }
 
   const menuFor = (name: string) => [
@@ -98,9 +111,9 @@ export default function Notes() {
                   rename(open, new FormData(e.currentTarget).get("name") as string)
                 }}
               >
-                <input name="name" className="input" aria-label="New name" defaultValue={open} autoFocus maxLength={60} onKeyDown={(e) => e.key === "Escape" && setRenaming(null)} />
+                <input name="name" className="input" aria-label="New name" defaultValue={open} autoFocus maxLength={60} onKeyDown={(e) => e.key === "Escape" && stopRenaming()} />
                 <button type="submit" className="btn">Save name</button>
-                <button type="button" className="btn" onClick={() => setRenaming(null)}>Cancel</button>
+                <button type="button" className="btn" onClick={stopRenaming}>Cancel</button>
               </form>
             ) : (
               <>

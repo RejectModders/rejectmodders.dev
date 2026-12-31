@@ -18,6 +18,7 @@ test("the calculator follows precedence, brackets and percent, and never runs co
   expect(show("-5--2")).toBe("-3")
   expect(show("200×15%")).toBe("30")
   expect(show("7÷2")).toBe("3.5")
+  expect(show("1234567890123+1")).toBe("1234567890124")
   for (const bad of ["", "1÷0", "2+", "1.2.3", "(1+2)3", "alert(1)", "process.exit()", "(".repeat(500)]) expect(show(bad), bad).toBeNull()
 })
 
@@ -57,6 +58,41 @@ test("a deleted note waits in the trash and comes back", () => {
   expect(restore(trash.get()[0].id)).toBeNull()
   expect(notes.get()).toEqual({ "a.txt": "newer", "a-2.txt": "one" })
   expect(trash.get()).toHaveLength(1)
+})
+
+test("a browser with no room left loses nothing on the way to or from the trash", () => {
+  const kept = new Map<string, string>()
+  const used = () => [...kept.values()].reduce((sum, v) => sum + v.length, 0)
+  let room = Infinity
+  const store = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    removeItem: (k: string) => void kept.delete(k),
+    setItem(k: string, v: string) {
+      if (used() - (kept.get(k)?.length ?? 0) + v.length > room) throw new Error("QuotaExceededError")
+      kept.set(k, v)
+    },
+  }
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true })
+  try {
+    const long = "x".repeat(5000)
+    notes.set({ "long.txt": long })
+    trash.set([])
+    room = used() + 10
+    expect(deleteNote("long.txt")).toMatch(/no room/)
+    expect(notes.get()).toEqual({ "long.txt": long })
+    expect(trash.get()).toEqual([])
+    expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "long.txt": long })
+
+    // Room for the move, but not for a second copy.
+    room = used() + 200
+    expect(deleteNote("long.txt")).toBeNull()
+    expect(JSON.parse(kept.get(trash.key)!)[0].data).toBe(long)
+    expect(restore(trash.get()[0].id)).toBeNull()
+    expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "long.txt": long })
+    expect(trash.get()).toEqual([])
+  } finally {
+    Reflect.deleteProperty(globalThis, "localStorage")
+  }
 })
 
 test("only PNG data is accepted as a picture", () => {

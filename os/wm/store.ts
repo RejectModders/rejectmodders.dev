@@ -230,6 +230,19 @@ function cascade([width, height]: [number, number] = [860, 660]): Rect | null {
   return { x: Math.round(x), y: Math.round(y), w, h }
 }
 
+const MIN_W = 320
+const MIN_H = 200
+const STATUS_H = 40
+
+/** The nearest place and size at which a window can still be reached. */
+export function clampRect(r: Rect): Rect {
+  const vw = window.innerWidth
+  const vh = window.innerHeight - STATUS_H
+  const w = Math.max(MIN_W, Math.min(r.w, vw))
+  const h = Math.max(MIN_H, Math.min(r.h, vh))
+  return { w, h, x: Math.round(Math.max(48 - w, Math.min(r.x, vw - 48))), y: Math.round(Math.max(0, Math.min(r.y, vh - 32))) }
+}
+
 /** On a phone only Home, the app in front and the music player stay open. */
 function prunePhone(keep: string) {
   if (state.layout !== "phone") return
@@ -423,7 +436,9 @@ export const wm = {
     const w = find(href)
     if (!w) return
     const next = w.mode === mode ? "normal" : mode
-    set({ wins: replaceWin(href, { mode: next, min: false }), stack: raise(href) })
+    set({ wins: replaceWin(href, { mode: next }) })
+    // Brings it forward with its address and title, and loads one that has not been shown yet.
+    wm.focus(href, { moveFocus: false })
     const words = { normal: "restored", max: "maximised", left: "snapped left", right: "snapped right" }
     announce(`${w.name} ${words[next]}`)
   },
@@ -434,6 +449,12 @@ export const wm = {
 
   setLayout(layout: Layout) {
     if (layout !== state.layout) set({ layout })
+  },
+
+  /** The browser changed size, so windows past its new edge come back into reach. */
+  fit() {
+    if (state.layout !== "desktop" || !state.wins.some((w) => w.rect)) return
+    set({ wins: state.wins.map((w) => (w.rect ? { ...w, rect: clampRect(w.rect) } : w)) })
   },
 
   setReady() {
@@ -512,10 +533,16 @@ export function restoreLayout() {
   if (state.layout !== "desktop") return
   const parsed = load(STORAGE.layout) as { v?: number; wins?: SavedWin[] } | null
   const saved = parsed?.v === 1 && Array.isArray(parsed.wins) ? parsed.wins : []
-  const missing = saved.filter((s) => typeof s.href === "string" && s.href.startsWith("/") && !find(s.href))
-  if (!missing.length) return
+  // The browser may be smaller than it was last time.
+  const known = saved.filter((s) => typeof s.href === "string" && s.href.startsWith("/")).map((s) => ({ ...s, rect: s.rect && clampRect(s.rect) }))
+  const missing = known.filter((s) => !find(s.href))
   const restored: Win[] = missing.map((s) => ({ ...s, node: null, min: true, pid: ++pids, since: Date.now() }))
-  set({ wins: [...restored, ...state.wins], stack: [...missing.map((s) => s.href), ...state.stack] })
+  // The window the address opened goes back to its old place too.
+  const open = state.wins.map((w) => {
+    const was = known.find((s) => s.href === w.href)
+    return was ? { ...w, rect: was.rect, mode: was.mode } : w
+  })
+  set({ wins: [...restored, ...open], stack: [...missing.map((s) => s.href), ...state.stack] })
 }
 
 export function clearLayout() {

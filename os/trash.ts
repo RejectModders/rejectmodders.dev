@@ -37,37 +37,49 @@ export const trash = saved(STORAGE.trash, (raw): Trashed[] =>
     : list<Trashed>(raw, (t) => (t.kind === "note" || t.kind === "picture") && typeof t.id === "string" && typeof t.name === "string" && typeof t.data === "string"),
 )
 
-export function discard(kind: Trashed["kind"], name: string, data: string) {
-  trash.set([{ id: newId(), kind, name, data, at: Date.now() }, ...trash.get()].slice(0, 40))
+const NO_ROOM = "The browser has no room left. Delete something from the Trash and try again."
+
+/**
+ * Moves one item from its record to the trash. Returns why it could not, with
+ * everything as it was, or null.
+ */
+function discard<T>(from: { get(): T; set(next: T): boolean }, rest: T, item: Pick<Trashed, "kind" | "name" | "data">): string | null {
+  const [before, thrown] = [from.get(), trash.get()]
+  // Taken out first, so the move needs no room for a second copy. When even
+  // that is not kept, storage is blocked and all of this lasts for the visit.
+  const kept = from.set(rest)
+  if (trash.set([{ id: newId(), ...item, at: Date.now() }, ...thrown].slice(0, 40)) || !kept) return null
+  trash.set(thrown)
+  from.set(before)
+  return NO_ROOM
 }
 
 export const purge = (id: string) => trash.set(trash.get().filter((t) => t.id !== id))
 
 export function deleteNote(name: string) {
-  const { [name]: text, ...rest } = notes.get()
-  if (text === undefined) return
-  discard("note", name, text)
-  notes.set(rest)
+  const { [name]: data, ...rest } = notes.get()
+  return data === undefined ? null : discard(notes, rest, { kind: "note", name, data })
 }
 
 export function deletePicture(id: string) {
-  const found = pictures.get().find((p) => p.id === id)
-  if (!found) return
-  discard("picture", found.name, found.data)
-  pictures.set(pictures.get().filter((p) => p.id !== id))
+  const all = pictures.get()
+  const found = all.find((p) => p.id === id)
+  return found ? discard(pictures, all.filter((p) => p !== found), { kind: "picture", name: found.name, data: found.data }) : null
 }
 
 /** Puts something back. Returns why it could not, or null. */
 export function restore(id: string): string | null {
-  const item = trash.get().find((t) => t.id === id)
+  const thrown = trash.get()
+  const item = thrown.find((t) => t.id === id)
   if (!item) return null
+  // Taken out first, which frees more room than putting it back needs.
+  purge(id)
   if (item.kind === "note") {
     const all = notes.get()
     notes.set({ ...all, [freeName(all, item.name)]: item.data })
-  } else {
-    const problem = keepPicture(item.name, item.data)
-    if (problem) return problem
+    return null
   }
-  purge(id)
-  return null
+  const problem = keepPicture(item.name, item.data)
+  if (problem) trash.set(thrown)
+  return problem
 }

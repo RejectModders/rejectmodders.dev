@@ -56,7 +56,9 @@ export default function Pictures() {
   }
 
   function remove(id: string) {
-    deletePicture(id)
+    const wrong = deletePicture(id)
+    setStatus(wrong ?? "")
+    if (wrong) return
     setOpen(null)
     wm.announce("Picture moved to the Trash")
     requestAnimationFrame(() => grid.current?.querySelector("button")?.focus())

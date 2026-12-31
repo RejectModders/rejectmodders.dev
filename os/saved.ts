@@ -12,6 +12,14 @@ export function saved<T>(key: string, check: (raw: unknown) => T) {
     listeners.add(listener)
     return () => void listeners.delete(listener)
   }
+  // Another tab changed the record, or cleared them all. Without this, the next save here would undo it.
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", (e) => {
+      if (e.key !== key && e.key !== null) return
+      value = null
+      listeners.forEach((l) => l())
+    })
+  }
   return {
     key,
     get,

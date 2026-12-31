@@ -435,6 +435,26 @@ test("writing: drafts stay hidden, published posts get pages, metadata, the site
   expect(await run({ op: "delete-post", post: draft.id })).toEqual([])
 })
 
+test("writing: Publish puts out what is in the box, saved or not", async ({ page, request, errors }) => {
+  void errors
+  const { headers } = await signIn(request)
+  await page.goto("/admin")
+  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).click()
+  const writing = page.getByRole("region", { name: "Writing" })
+  await writing.getByLabel("Title").fill("Second Light")
+  await writing.getByLabel("Text").fill("The first draft.")
+  await writing.getByRole("button", { name: "Save draft" }).click()
+  await expect(writing.getByRole("status")).toHaveText("Draft saved. Publish it when it is ready.")
+  await writing.getByLabel("Text").fill("The final words.")
+  await writing.getByRole("button", { name: "Publish" }).click()
+  await expect(writing.getByRole("status")).toHaveText("Published.")
+  const href = await writing.getByRole("link", { name: "View" }).getAttribute("href")
+  expect(await (await request.get(href!)).text()).toContain("The final words.")
+  const id = await writing.getByLabel("Post").inputValue()
+  expect((await post(request, "/admin/posts", headers, { op: "delete-post", post: id })).status()).toBe(200)
+})
+
 test("backup: one tar.gz of the gallery folder that tar can read, nothing from outside it", async ({ request }) => {
   const { cookie, csrf, headers } = await signIn(request)
   const dir = process.env.GALLERY_DIR!

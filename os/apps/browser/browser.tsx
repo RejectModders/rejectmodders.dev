@@ -37,6 +37,8 @@ export function Browser({ pages }: { pages: Record<Exclude<BuiltIn, "history">, 
     setTyped(null)
     // Other pages of this site are apps of their own.
     if (page.kind === "app") return wm.go(page.href)
+    // What was chosen on the page goes away with it, so the new page takes its focus.
+    if (view.current?.contains(document.activeElement)) view.current.focus()
     setTab(({ stack, at }) =>
       addressOf(stack[at]) === addressOf(page) ? { stack, at } : { stack: [...stack.slice(0, at + 1), page], at: at + 1 },
     )
