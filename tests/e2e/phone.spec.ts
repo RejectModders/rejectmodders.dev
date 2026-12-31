@@ -74,6 +74,8 @@ test.describe("phone shell", () => {
     await page.goto("/")
     await live(page)
     await page.getByRole("button", { name: "Screen 2, Apps and games" }).tap()
+    // A tap on the icon while the screens still slide stops them halfway.
+    await expect.poll(() => page.locator(".pager").evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(1)
     await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Music", exact: true }).tap()
     const frame = page.locator("iframe.player-frame")
     await expect(frame).toBeVisible()
