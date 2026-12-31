@@ -141,7 +141,8 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
     const observer = new MutationObserver(() => {
       const { wins: all, stack: order } = getState()
       const front = all.find((w) => w.href === order.at(-1) && w.node && !w.min)
-      if (!front || document.title === front.docTitle) return
+      // On the way to another address, the new title is the right one.
+      if (front?.href !== location.pathname || document.title === front.docTitle) return
       document.title = front.docTitle
       // Its own change is not news.
       observer.takeRecords()

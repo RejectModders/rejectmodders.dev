@@ -232,6 +232,7 @@ test("the hidden way in, the sign in form, and uploading several photos in the b
   for (let i = 0; i < 7; i++) await version.click()
   await win(page, "/system").getByRole("link", { name: "Administrator" }).click()
   await expect(page).toHaveURL(/\/admin$/)
+  await expect(page).toHaveTitle("Administrator | RejectOS")
 
   await checkBothThemes(page, "admin sign in")
   await page.getByLabel("Password").fill(PASSWORD)
