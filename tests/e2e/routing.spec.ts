@@ -68,6 +68,9 @@ test.describe("a URL is a window", () => {
     await expect(page).toHaveURL(/\/$/)
     await expect(page).toHaveTitle(/^Liam Henry \(RejectModders\)/)
     await expect(focused(page)).toHaveAttribute("data-win", "/")
+    // The page left behind can send its title late.
+    await page.evaluate(() => (document.querySelector("title")!.textContent = "Projects | Liam Henry"))
+    await expect(page).toHaveTitle(/^Liam Henry \(RejectModders\)/)
 
     await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Projects/ }).click()
     await expect(page).toHaveURL(/\/projects$/)

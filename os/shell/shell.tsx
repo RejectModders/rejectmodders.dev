@@ -136,6 +136,20 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
     }
   }, [])
 
+  // A page's own title can arrive after the visitor has moved to another window.
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const { wins: all, stack: order } = getState()
+      const front = all.find((w) => w.href === order.at(-1) && w.node && !w.min)
+      if (!front || document.title === front.docTitle) return
+      document.title = front.docTitle
+      // Its own change is not news.
+      observer.takeRecords()
+    })
+    observer.observe(document.head, { childList: true, characterData: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+
   // A link to a window that is already open focuses it instead of loading again.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
