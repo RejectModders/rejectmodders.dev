@@ -109,6 +109,8 @@ test("the keyboard keeps its place in Notes and in the Browser", async ({ page, 
   void errors
   const notes = await open(page, "/notes")
   await notes.getByRole("button", { name: "New note" }).click()
+  // A new note takes the keyboard a frame later, which would undo the next step.
+  await expect(notes.getByRole("textbox", { name: "Text of untitled.txt" })).toBeFocused()
   await notes.getByRole("button", { name: "Rename" }).focus()
   await page.keyboard.press("Enter")
   await page.keyboard.press("Escape")
