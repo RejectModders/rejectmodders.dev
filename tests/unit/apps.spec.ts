@@ -3,6 +3,7 @@ import { evaluate, format } from "../../os/calc"
 import { floodFill } from "../../os/flood-fill"
 import { freeName, nameProblem, notes } from "../../os/notes"
 import { isPng } from "../../os/pictures"
+import { saved } from "../../os/saved"
 import { addMonths, elapsed, monthGrid } from "../../os/time"
 import { deleteNote, restore, trash } from "../../os/trash"
 
@@ -90,8 +91,50 @@ test("a browser with no room left loses nothing on the way to or from the trash"
     expect(restore(trash.get()[0].id)).toBeNull()
     expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "long.txt": long })
     expect(trash.get()).toEqual([])
+
+    // Typed past the limit: the longer text is only on screen, and what was saved stays saved.
+    notes.set({ "long.txt": long, "b.txt": "b" })
+    trash.set([])
+    deleteNote("b.txt")
+    room = used() + 10
+    expect(notes.set({ "long.txt": `${long}${"y".repeat(500)}` })).toBe(false)
+    expect(restore(trash.get()[0].id)).toMatch(/no room/)
+    expect(trash.get().map((t) => t.name)).toEqual(["b.txt"])
+    expect(deleteNote("long.txt")).toMatch(/no room/)
+    expect(notes.get()["long.txt"]).toHaveLength(5500)
+    expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "long.txt": long })
+    expect(JSON.parse(kept.get(trash.key)!)).toHaveLength(1)
   } finally {
     Reflect.deleteProperty(globalThis, "localStorage")
+  }
+})
+
+test("another tab's change is taken over, except where it would lose work that did not fit", () => {
+  const page = new EventTarget()
+  let stored: string | null = null
+  let full = false
+  const store = { getItem: () => stored, setItem: (_: string, v: string) => { if (full) throw new Error("QuotaExceededError"); stored = v }, removeItem: () => (stored = null) }
+  Object.defineProperty(globalThis, "window", { value: page, configurable: true })
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true })
+  try {
+    const record = saved("test", (raw) => (typeof raw === "string" ? raw : "empty"))
+    const elsewhere = (value: string | null) => {
+      stored = value === null ? null : JSON.stringify(value)
+      page.dispatchEvent(Object.assign(new Event("storage"), { key: "test", newValue: stored }))
+    }
+    record.set("mine")
+    elsewhere("theirs")
+    expect(record.get()).toBe("theirs")
+    full = true
+    expect(record.set("does not fit")).toBe(false)
+    elsewhere("shorter")
+    expect(record.get()).toBe("does not fit")
+    elsewhere(null)
+    expect(record.get()).toBe("empty")
+    elsewhere("theirs again")
+    expect(record.get()).toBe("theirs again")
+  } finally {
+    for (const name of ["window", "localStorage"]) Reflect.deleteProperty(globalThis, name)
   }
 })
 

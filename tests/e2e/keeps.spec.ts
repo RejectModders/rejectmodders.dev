@@ -118,9 +118,14 @@ test("the keyboard keeps its place in Notes and in the Browser", async ({ page, 
   await notes.getByRole("textbox", { name: "New name" }).fill("kept.txt")
   await page.keyboard.press("Enter")
   await expect(row("kept.txt")).toBeFocused()
-  await page.keyboard.press("Delete")
+  const left = (await notes.getByRole("listitem").count()) - 1
+  await page.keyboard.down("Delete")
   await expect(row("kept.txt")).toHaveCount(0)
   await expect(notes.locator('[aria-current="true"]')).toBeFocused()
+  // Holding the key down deletes one note, not all of them.
+  await page.keyboard.down("Delete")
+  await page.keyboard.up("Delete")
+  await expect(notes.getByRole("listitem")).toHaveCount(left)
 
   const browser = await open(page, "/browser")
   await browser.getByRole("link", { name: "Resume", exact: true }).focus()

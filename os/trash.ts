@@ -3,7 +3,7 @@
 import { freeName, notes } from "./notes"
 import { keepPicture, newId, pictures } from "./pictures"
 import { list, saved } from "./saved"
-import { STORAGE } from "./storage"
+import { load, save, STORAGE } from "./storage"
 
 export interface Trashed {
   id: string
@@ -43,14 +43,15 @@ const NO_ROOM = "The browser has no room left. Delete something from the Trash a
  * Moves one item from its record to the trash. Returns why it could not, with
  * everything as it was, or null.
  */
-function discard<T>(from: { get(): T; set(next: T): boolean }, rest: T, item: Pick<Trashed, "kind" | "name" | "data">): string | null {
-  const [before, thrown] = [from.get(), trash.get()]
+function discard<T>(from: { key: string; get(): T; set(next: T): boolean }, rest: T, item: Pick<Trashed, "kind" | "name" | "data">): string | null {
+  const [before, thrown, stored] = [from.get(), trash.get(), load(from.key)]
   // Taken out first, so the move needs no room for a second copy. When even
   // that is not kept, storage is blocked and all of this lasts for the visit.
   const kept = from.set(rest)
   if (trash.set([{ id: newId(), ...item, at: Date.now() }, ...thrown].slice(0, 40)) || !kept) return null
   trash.set(thrown)
-  from.set(before)
+  // Text too long to save was only on screen; what the browser held before it goes back.
+  if (!from.set(before)) save(from.key, stored)
   return NO_ROOM
 }
 
@@ -73,11 +74,14 @@ export function restore(id: string): string | null {
   const item = thrown.find((t) => t.id === id)
   if (!item) return null
   // Taken out first, which frees more room than putting it back needs.
-  purge(id)
+  const kept = purge(id)
   if (item.kind === "note") {
     const all = notes.get()
-    notes.set({ ...all, [freeName(all, item.name)]: item.data })
-    return null
+    if (notes.set({ ...all, [freeName(all, item.name)]: item.data }) || !kept) return null
+    // Another note is too long to save, and it would keep this one from being saved too.
+    notes.set(all)
+    trash.set(thrown)
+    return NO_ROOM
   }
   const problem = keepPicture(item.name, item.data)
   if (problem) trash.set(thrown)

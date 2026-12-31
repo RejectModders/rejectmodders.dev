@@ -87,7 +87,7 @@ export default function Notes() {
                 onClick={() => { setChosen(name); setRenaming(null) }}
                 onContextMenu={(e) => openMenu(e, menuFor(name))}
                 onKeyDown={(e) => {
-                  if (e.key === "Delete") remove(name)
+                  if (e.key === "Delete" && !e.repeat) remove(name)
                   if (e.key === "F2") { setChosen(name); setRenaming(name) }
                 }}
               >

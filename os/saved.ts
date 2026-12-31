@@ -5,6 +5,7 @@ import { load, save } from "./storage"
 
 export function saved<T>(key: string, check: (raw: unknown) => T) {
   let value: { is: T } | null = null
+  let kept = true
   const initial = check(null)
   const listeners = new Set<() => void>()
   const get = () => (value ??= { is: check(load(key)) }).is
@@ -16,6 +17,9 @@ export function saved<T>(key: string, check: (raw: unknown) => T) {
   if (typeof window !== "undefined") {
     window.addEventListener("storage", (e) => {
       if (e.key !== key && e.key !== null) return
+      // Work that did not fit is only here, so it stays unless the record was cleared.
+      if (!kept && e.newValue !== null) return
+      kept = true
       value = null
       listeners.forEach((l) => l())
     })
@@ -27,7 +31,7 @@ export function saved<T>(key: string, check: (raw: unknown) => T) {
     /** False when the browser would not keep it; it still holds for this visit. */
     set(next: T) {
       value = { is: next }
-      const kept = save(key, next)
+      kept = save(key, next)
       listeners.forEach((l) => l())
       return kept
     },
