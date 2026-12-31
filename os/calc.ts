@@ -43,5 +43,5 @@ export function evaluate(input: string): number | null {
   return at === tokens.length && Number.isFinite(value) ? value : null
 }
 
-/** Twelve significant digits hides the usual binary fraction noise. */
-export const format = (value: number) => String(Number(value.toPrecision(12)))
+/** Twelve significant digits hides the usual binary fraction noise, which whole numbers do not have. */
+export const format = (value: number) => String(Number.isSafeInteger(value) ? value : Number(value.toPrecision(12)))

@@ -1,26 +1,15 @@
 "use client"
 
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Icon } from "../icons"
 import { Menu, type MenuItem } from "../menu"
-import { getState, paneOf, useOs, wm, type Rect, type Win } from "./store"
+import { clampRect, getState, paneOf, useOs, wm, type Rect, type Win } from "./store"
 
-const MIN_W = 320
-const MIN_H = 200
-const STATUS_H = 40
 type Snap = "left" | "right" | "max" | null
 
 function measure(el: HTMLElement): Rect {
   return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }
-}
-
-const clampRect = (r: Rect): Rect => {
-  const vw = window.innerWidth
-  const vh = window.innerHeight - STATUS_H
-  const w = Math.max(MIN_W, Math.min(r.w, vw))
-  const h = Math.max(MIN_H, Math.min(r.h, vh))
-  return { w, h, x: Math.round(Math.max(48 - w, Math.min(r.x, vw - 48))), y: Math.round(Math.max(0, Math.min(r.y, vh - 32))) }
 }
 
 /** Window chrome around server rendered content. Used for the first paint and by the Shell. */
@@ -41,6 +30,15 @@ export function WindowFrame({ win, focused, z, children }: { win: Win; focused: 
   const style = win.rect && win.mode === "normal" && desktop
     ? { left: win.rect.x, top: win.rect.y, width: win.rect.w, height: win.rect.h, zIndex }
     : { zIndex }
+
+  // A question left open in a window that is put away would block the whole page unseen.
+  useEffect(() => {
+    if (!focused) return
+    const el = ref.current
+    return () => {
+      if (!el?.getClientRects().length) el?.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d.close())
+    }
+  }, [focused])
 
   function raise() {
     const top = getState().stack.at(-1)

@@ -97,7 +97,10 @@ export function Shell({ children, icons, dock, wallpaper, version }: ShellProps)
 
   // Go live: from here on the Shell draws every window.
   useLayoutEffect(() => {
-    const update = () => wm.setLayout(shellNow())
+    const update = () => {
+      wm.setLayout(shellNow())
+      wm.fit()
+    }
     // Read before the preferences touch the page, while the styles need no new pass.
     update()
     apply(getPrefs())

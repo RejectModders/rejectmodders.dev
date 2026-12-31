@@ -12,8 +12,10 @@ export function Toasts() {
   const notices = useNotices()
   const { toasts } = usePrefs()
   const [gone, setGone] = useState(0)
-  const [held, setHeld] = useState(false)
+  // The notice being held, by id: one closed under the pointer never says the pointer left.
+  const [heldId, setHeld] = useState(0)
   const latest = notices[0]
+  const held = latest?.id === heldId
 
   useEffect(() => {
     if (!latest || held) return
@@ -26,7 +28,7 @@ export function Toasts() {
     <div className="toasts" role="log" aria-label="New notification">
       {fresh && (
         // Resting the pointer or the keyboard on it keeps it there.
-        <div key={fresh.id} className="toast" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+        <div key={fresh.id} className="toast" onPointerEnter={() => setHeld(fresh.id)} onPointerLeave={() => setHeld(0)} onFocus={() => setHeld(fresh.id)} onBlur={() => setHeld(0)}>
           <NoticeRow notice={fresh} />
         </div>
       )}

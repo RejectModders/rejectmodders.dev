@@ -105,6 +105,14 @@ function Writing({ csrf, initial }: { csrf: string; initial: Post[] }) {
     if (body) setPosts(body.posts)
     return body?.posts
   }
+  async function publish(post: Post, box: HTMLFormElement) {
+    if (post.published) return void run({ op: "publish-post", post: post.id, published: false }, "Unpublished. It is a draft again.")
+    // What goes out is what is in the box, saved or not.
+    if (!box.reportValidity()) return
+    const d = new FormData(box)
+    if (await run({ op: "edit-post", post: post.id, title: d.get("title"), body: d.get("body") }, "Post saved."))
+      await run({ op: "publish-post", post: post.id, published: true }, "Published.")
+  }
   return (
     <section className="admin-panel admin-wide" aria-labelledby="p-writing">
       <h2 id="p-writing">Writing</h2>
@@ -136,7 +144,7 @@ function Writing({ csrf, initial }: { csrf: string; initial: Post[] }) {
           <button type="submit" className="btn btn-primary" disabled={busy}>{post ? "Save" : "Save draft"}</button>
           {post && (
             <>
-              <button type="button" className="btn" disabled={busy} onClick={() => run({ op: "publish-post", post: post.id, published: !post.published }, post.published ? "Unpublished. It is a draft again." : "Published.")}>
+              <button type="button" className="btn" disabled={busy} onClick={(e) => publish(post, e.currentTarget.form!)}>
                 {post.published ? "Unpublish" : "Publish"}
               </button>
               <button

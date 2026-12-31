@@ -11,13 +11,9 @@ import { useOs, wm } from "../wm/store"
 function Screen({ label, className, onLeave, children }: { label: string; className: string; onLeave: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
     const el = ref.current!
     if (!el.open) el.showModal()
     el.querySelector<HTMLElement>("[data-play]")?.focus()
-    return () => {
-      if (before?.isConnected) requestAnimationFrame(() => before.focus())
-    }
   }, [])
   return (
     <dialog
@@ -168,6 +164,11 @@ function Panic() {
 
 export default function PowerScreens() {
   const power = useOs((s) => s.power)
+  // Kept here, not by each screen: waking goes from one screen to the next.
+  const [before] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => () => {
+    if (before?.isConnected) requestAnimationFrame(() => before.focus())
+  }, [before])
   const Show = { locked: Lock, asleep: Sleep, off: Off, panic: Panic, on: null, restart: null }[power]
   return Show ? <Show /> : null
 }
