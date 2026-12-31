@@ -49,9 +49,10 @@ function discard<T>(from: { key: string; get(): T; set(next: T): boolean }, rest
   // that is not kept, storage is blocked and all of this lasts for the visit.
   const kept = from.set(rest)
   if (trash.set([{ id: newId(), ...item, at: Date.now() }, ...thrown].slice(0, 40)) || !kept) return null
-  trash.set(thrown)
   // Text too long to save was only on screen; what the browser held before it goes back.
+  // It goes first, while its room is still free.
   if (!from.set(before)) save(from.key, stored)
+  trash.set(thrown)
   return NO_ROOM
 }
 
@@ -79,8 +80,9 @@ export function restore(id: string): string | null {
     const all = notes.get()
     if (notes.set({ ...all, [freeName(all, item.name)]: item.data }) || !kept) return null
     // Another note is too long to save, and it would keep this one from being saved too.
-    notes.set(all)
+    // Back in the trash first, before the longer text can take its room.
     trash.set(thrown)
+    notes.set(all)
     return NO_ROOM
   }
   const problem = keepPicture(item.name, item.data)

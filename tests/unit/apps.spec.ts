@@ -104,6 +104,25 @@ test("a browser with no room left loses nothing on the way to or from the trash"
     expect(notes.get()["long.txt"]).toHaveLength(5500)
     expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "long.txt": long })
     expect(JSON.parse(kept.get(trash.key)!)).toHaveLength(1)
+
+    // A large note that cannot come back stays in the trash, though the longer text would fit in its place.
+    room = Infinity
+    notes.set({ "a.txt": "a", "big.txt": long })
+    trash.set([])
+    deleteNote("big.txt")
+    room = used() + 10
+    expect(notes.set({ "a.txt": "a".repeat(500) })).toBe(false)
+    expect(restore(trash.get()[0].id)).toMatch(/no room/)
+    expect(JSON.parse(kept.get(trash.key)!)[0].data).toBe(long)
+
+    // The trash's own first note takes no room from a note that has to go back.
+    room = Infinity
+    trash.set([{ id: "first", kind: "note", name: "first.txt", data: "f".repeat(300), at: 0 }])
+    notes.set({ "a.txt": "a" })
+    kept.delete(trash.key)
+    room = used() + 10
+    expect(deleteNote("a.txt")).toMatch(/no room/)
+    expect(JSON.parse(kept.get(notes.key)!)).toEqual({ "a.txt": "a" })
   } finally {
     Reflect.deleteProperty(globalThis, "localStorage")
   }
