@@ -68,6 +68,9 @@ test.describe("a URL is a window", () => {
     await expect(page).toHaveURL(/\/$/)
     await expect(page).toHaveTitle(/^Liam Henry \(RejectModders\)/)
     await expect(focused(page)).toHaveAttribute("data-win", "/")
+    // The page left behind can send its title late.
+    await page.evaluate(() => (document.querySelector("title")!.textContent = "Projects | Liam Henry"))
+    await expect(page).toHaveTitle(/^Liam Henry \(RejectModders\)/)
 
     await page.getByRole("navigation", { name: "Open windows" }).getByRole("button", { name: /Projects/ }).click()
     await expect(page).toHaveURL(/\/projects$/)
@@ -141,6 +144,26 @@ test.describe("a URL is a window", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("No such file")
     await expect(page.locator(".status")).toBeVisible()
   })
+
+  // The router writes the @ of an address another way than the address bar does.
+  for (const [how, path] of [["Close", "/no/such/file"], ["Minimise", "/@nobody"]]) {
+    test(`${how.toLowerCase()} puts a 404 window away for good`, async ({ page }) => {
+      await page.goto(path)
+      await live(page)
+      await expect(win(page, path).getByRole("heading", { level: 1 })).toHaveText("No such file")
+      await win(page, path).getByRole("button", { name: new RegExp(`^${how}`) }).click()
+      await expect(page).toHaveURL(/\/$/)
+      await expect(page.locator(".win:visible")).toHaveCount(0)
+
+      await page.keyboard.press("Control+k")
+      const search = page.getByRole("combobox", { name: "Search apps and pages" })
+      await search.fill("Home")
+      await search.press("Enter")
+      await expect(focused(page)).toHaveAttribute("data-win", "/")
+      await expect(win(page, "/").getByRole("heading", { level: 1 })).toContainText("Liam Henry")
+      await expect(page.locator(".win:visible")).toHaveCount(1)
+    })
+  }
 
   test("removed pages answer 410", async ({ request }) => {
     for (const path of ["/spotify", "/500-test"]) expect((await request.get(path)).status()).toBe(410)
