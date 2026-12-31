@@ -1,6 +1,6 @@
 {
   "name": "rejectmodders.dev",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "private": true,
   "engines": {
     "node": ">=22.12"
